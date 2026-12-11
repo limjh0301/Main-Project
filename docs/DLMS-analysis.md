@@ -127,3 +127,4 @@
   - PDB 경로의 `tetron`: 개발자 또는 다른 하청 업체일 수 있다.
   - 이 업체가 아직 영업 중이라면 **소스 확보나 유지보수 계약을 맺을 수 있는 가장 현실적인 상대**다.
 - 웹 쪽(`/lmxsrv/process/*.srv`, 규정 조회 사이트 `lawFullView.srv`)은 서버에 배포된 별도 시스템이다. `.srv` 확장자로 보아 Java 서블릿일 가능성이 크다. 그렇다면 서버의 WAR, JAR, class 파일은 디컴파일로 **거의 원래 수준의 코드를 되살릴 수 있다**. 네이티브 C++ 편집기보다 훨씬 쉽다.
+- 운영 URL은 `https://kisol.kisti.re.kr/rule/lmxsrv/main/main.do`이다. 웹 컨텍스트는 `/rule`, 애플리케이션은 `lmxsrv`이다. 편집기는 `.srv`로, 웹 화면은 `.do`로 요청한다. `.do`는 Spring MVC나 Struts에서 흔히 쓰는 매핑이므로 **Java WAS(Tomcat, JEUS 등) 위의 웹 애플리케이션으로 판단된다.** 서버에서 `WEB-INF/web.xml`, `WEB-INF/classes`, `WEB-INF/lib`, JSP를 확보하면 디컴파일로 분석할 수 있다.
