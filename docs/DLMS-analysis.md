@@ -72,3 +72,24 @@
 ## 8. 사용자 PC 설치본(`C:\LMXApp\DNDX`) 대조 결과
 - 올라온 바이너리 22개, History.txtn, 변환표현식.pdf, site.ini가 모두 설치 패키지 v6.3.0.3와 SHA-256으로 일치함 → 현장에서 따로 패치된 흔적 없음
 - `변환표현식.pdf` (2021.03 작성): 파싱 규칙 문법 설명서. `{num}`, `{romanum}`, `{str}`, `{endstr}`, `{nospace}`, 다중 괄호 처리, 본문·번호·별표 타이틀을 추출하는 규칙, ordinal 속성 생성 방식이 나와 있음. 단위 테스트 도구는 IntExpTest*.exe, 파싱 결과 확인은 [도구]-[옵션]-[변환 일반]-[파싱결과 저장]
+
+## 9. DLMS 설정·양식(`DLMS\conf`, `DLMS\doc`) 대조 결과
+
+- `doc/*.hwp` 양식 13종(_tail, draft, enactment_*, old_and_new(_A3), revision_*, rule_new)과 `conf/docstyle.ini`, `rule.xml`, `site.ini`는 설치본과 **SHA-256이 같다**. 이 PC에서 양식은 고친 적이 없다.
+- `conf/setup.ini`도 설치본과 같다. 내용은 `[TAG] HANG_BASE=1` 한 줄뿐이다. 호·목·단을 신설하거나 개정하면 태그를 **항에 붙인다**. 이 값은 서수형에는 적용되지 않는다.
+- `setupDefault.ini`에는 전체 옵션과 기본값이 들어 있다. `setup.ini`에 없는 키는 아래 기본값을 쓰는 것으로 보인다.
+  - `[TAG]`
+    - `STYLE` 0: `<개정 00.00.>`, 1: `(개정00.00.)`
+    - `RARE_STYLE` 0: `[본조신설]`, 1: `(본조신설)`
+    - `MULTI_NEW`: 날짜 여러 개를 표기하는 방식
+    - `SEOSU_TAG_MODE`: 서수형 문서에서 태그를 붙일 위치
+    - `HIGHLIGHT`, `HIGHLIGHT_COLOR`: 태그 색
+  - `[STD]`
+    - `BOLD_DIFF`, `MAKEHYPEN`
+    - `SEPARATEMODE_DIFF`, `SEPARATEMODE_REVISION` 2: 바뀐 글자만 표시, 3: 주변 글자까지 표시 (신구대비표·개정문)
+  - `[HISTORY]`
+    - `AUTO_HISTORY`
+    - `FILL_FOR_ALIGNMENT`: 한 자리 월·일 채우기 (0: 채우지 않음, 1: 0으로, 2: 공백으로)
+    - `SPACE_COUNT_IN_DATE`, `BETWEEN_WORD_AND_DATE`
+  - `[ENACTMENT] HTML`: 개정이유 HTML을 저장할지 여부
+- 결론: 운영 중 바뀐 설정은 `HANG_BASE=1` 하나다. 태그 형식, 날짜 형식, 신구대비표 표시 방식은 **`setup.ini`에 키를 추가하면 코드 수정 없이 바꿀 수 있다** (선택지 A).
