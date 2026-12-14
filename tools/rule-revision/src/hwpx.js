@@ -154,6 +154,18 @@ export class HwpxDoc {
     return id;
   }
 
+  /** 실선 테두리 + 배경색 borderFill */
+  filledBorder(face) {
+    this._fills = this._fills || new Map();
+    if (this._fills.has(face)) return this._fills.get(face);
+    const base = kids(findDeep(this.header, 'hh:borderFills'), 'hh:borderFill').find((n) => attr(n, 'id') === this.solidBorder());
+    const n = clone(base);
+    n.children.push(el('hc:fillBrush', {}, [el('hc:winBrush', { faceColor: face, hatchColor: '#000000', alpha: 0 })]));
+    const id = this._append('hh:borderFills', 'hh:borderFill', n);
+    this._fills.set(face, id);
+    return id;
+  }
+
   /** 실선 테두리 borderFill */
   solidBorder() {
     if (this._border) return this._border;
@@ -234,6 +246,38 @@ export function appendText(p, str, charPrId) {
   const at = p.children.findIndex((c) => c.type === 'el' && c.name === 'hp:linesegarray');
   const run = makeRun(str, charPrId ?? lastCharPr(p));
   if (at < 0) p.children.push(run); else p.children.splice(at, 0, run);
+  invalidateLayout(p);
+}
+
+/**
+ * 문단 글자 범위([[시작, 끝)] — paraText 기준)의 글자색을 바꾼다. 범위에 걸친 run은 쪼갠다.
+ * 글 말고 다른 것(조판 부호 등)이 든 run은 쪼개지 않고 통째로 바꾼다.
+ */
+export function colorRanges(doc, p, ranges, color) {
+  if (!ranges.length) return;
+  const inR = (i) => ranges.some(([a, b]) => i >= a && i < b);
+  const out = [];
+  let off = 0;
+  for (const c of p.children) {
+    if (!(c.type === 'el' && c.name === 'hp:run')) { out.push(c); continue; }
+    const ts = kids(c, 'hp:t');
+    const s = ts.map(tText).join('');
+    const cp = attr(c, 'charPrIDRef');
+    const simple = s && c.children.every((x) => x.type === 'el' && x.name === 'hp:t') && ts.every((t) => t.children.every((x) => x.type === 'text'));
+    if (!simple) {
+      if (s && [...Array(s.length).keys()].some((k) => inR(off + k))) setAttr(c, 'charPrIDRef', doc.charPr(cp, { color }));
+      out.push(c); off += s.length; continue;
+    }
+    let k = 0;
+    while (k < s.length) {
+      const on = inR(off + k);
+      let e = k + 1; while (e < s.length && inR(off + e) === on) e++;
+      out.push(makeRun(s.slice(k, e), on ? doc.charPr(cp, { color }) : cp));
+      k = e;
+    }
+    off += s.length;
+  }
+  p.children = out;
   invalidateLayout(p);
 }
 
@@ -332,7 +376,7 @@ function table(doc, b, pageWidth, para) {
   const rowH = 282;
   const cellPara = (c) => (pb) => para({ font: c.font, size: c.size, ...pb });
   const rows = b.rows.map((cells, r) => el('hp:tr', {}, cells.map((c, ci) => el('hp:tc', {
-    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: border,
+    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: c.fill ? doc.filledBorder(c.fill) : border,
   }, [
     el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
       (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map(cellPara(c))),

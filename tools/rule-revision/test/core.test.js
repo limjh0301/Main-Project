@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CURRENT, REVISED, makeDoc } from './fixtures.js';
-import { HwpxDoc, HwpBinaryError, buildDocument } from '../src/hwpx.js';
+import { HwpxDoc, HwpBinaryError, buildDocument, paraText } from '../src/hwpx.js';
 import { readZip, writeZip } from '../src/zip.js';
-import { serialize } from '../src/xml.js';
+import { serialize, walk, attr, kids } from '../src/xml.js';
 import { parseRule } from '../src/rule.js';
 import { compareRules } from '../src/compare.js';
 import { tag, mergeTrailingTag, stripTags, isDeletedText } from '../src/tags.js';
@@ -214,7 +214,7 @@ test('산출물 문서 만들기(대비표·개정문·의결안)', async () => 
   }
 });
 
-test('pipeline: 파일 두 개 → 산출물 네 개', async () => {
+test('pipeline: 파일 두 개 → 산출물 다섯 개', async () => {
   const { analyze, produce, bundle } = await import('../src/pipeline.js');
   const a = await (await makeDoc(CURRENT)).save();
   const b = await (await makeDoc(REVISED)).save();
@@ -222,14 +222,15 @@ test('pipeline: 파일 두 개 → 산출물 네 개', async () => {
   assert.equal(st.changes.length, 6);
   const files = await produce(st, opt, { reason: '○ 용어 정비' });
   assert.deepEqual(files.map((f) => f.name), [
-    '연구윤리 규정(20251211)_규정원본.hwpx', '연구윤리 규정(20251211)_신구대비표.hwpx',
+    '연구윤리 규정(20251211)_결재문서.hwpx', '연구윤리 규정(20251211)_규정원본.hwpx', '연구윤리 규정(20251211)_신구대비표.hwpx',
     '연구윤리 규정(20251211)_일부개정.hwpx', '연구윤리 규정(20251211)_개정이유.hwpx',
   ]);
   // 원본 바이트는 그대로(두 번 만들어도 같은 결과)
+  const tagged = files.find((f) => f.id === 'tagged');
   const again = await produce(st, opt, { only: ['tagged'] });
-  assert.deepEqual(again[0].log, files[0].log);
+  assert.deepEqual(again[0].log, tagged.log);
   const z = await readZip(await bundle(files));
-  assert.equal(z.length, 4);
+  assert.equal(z.length, 5);
 });
 
 test('개정문: 짧은 글의 한 낱말 바꿈은 “… 중”으로', async () => {
@@ -240,4 +241,49 @@ test('개정문: 짧은 글의 한 낱말 바꿈은 “… 중”으로', async 
   const ra = parseRule(pa); const rb = parseRule(pb);
   const lines = O.amendmentLines(ra, rb, compareRules(ra, rb).changes, pa, pb, opt).map((l) => l.text);
   assert.ok(lines.includes('제1조제1항제1호 중 “직원”을 “임직원”으로 한다.'), lines.join('\n'));
+});
+
+test('결재용 태그: 날짜 없는 파란 태그 → 결재 뒤 날짜 넣기', async () => {
+  const { analyze, produce } = await import('../src/pipeline.js');
+  const a = await (await makeDoc(CURRENT)).save();
+  const st = await analyze(a, await (await makeDoc(REVISED)).save());
+  const [d] = await produce(st, { tagStyle: 2 }, { only: ['tagged'] });
+  assert.match(d.name, /\(결재용\)_개정안전문\.hwpx$/);
+  const doc = await HwpxDoc.open(d.bytes);
+  const texts = doc.paragraphs().map((p) => p.text);
+  assert.ok(texts.includes('제1조(목적) 이 규정은 연구윤리 확립에 공헌함을 목적으로 한다. <개정>'));
+  assert.ok(texts.includes('[본조신설]'));
+  assert.ok(texts.includes('2. <삭제>'));
+  assert.ok(texts.some((t) => /^개정 \d{4}\. \d{1,2}\. 00\.$/.test(t)));
+  // 바뀐 낱말만 파란 글씨
+  const blue = new Set();
+  for (const n of walk(doc.header)) if (n.type === 'el' && n.name === 'hh:charPr' && attr(n, 'textColor') === '#0000FF') blue.add(attr(n, 'id'));
+  const p1 = doc.paragraphs().find((p) => p.text.startsWith('제1조')).p;
+  const blueText = kids(p1, 'hp:run').filter((r) => blue.has(attr(r, 'charPrIDRef'))).map((r) => paraText({ children: [r] })).join('|');
+  assert.equal(blueText, '공헌함을| <개정>');
+  // 다시 넣어도 그대로, 날짜를 넣으면 태그에 날짜가 들어감
+  const st2 = await analyze(a, d.bytes);
+  assert.equal(st2.changes.length, st.changes.length);
+  assert.deepEqual((await produce(st2, { tagStyle: 2 }, { only: ['tagged'] }))[0].log, []);
+  const [f] = await produce(st2, opt, { only: ['tagged'] });
+  const final = (await HwpxDoc.open(f.bytes)).paragraphs().map((p) => p.text);
+  assert.ok(final.includes('제1조(목적) 이 규정은 연구윤리 확립에 공헌함을 목적으로 한다. <개정 2025. 12. 11.>'));
+  assert.ok(final.includes('[본조신설 2025. 12. 11.]'));
+  assert.ok(final.includes('2. 삭제<2025. 12. 11.>'));
+  assert.ok(final.includes('개정 2025. 12. 11.'));
+  assert.ok(!final.some((t) => /<개정>|\[본조신설\]|<삭제>|\. 00\./.test(t)));
+});
+
+test('결재 문서: 개정이유·요약·대비표·붙임', async () => {
+  const { ra, rb, cmp } = await load();
+  const blocks = O.approvalBlocks({ title: rb.title, reason: '법 개정 반영\n- 위원 수 조정', changes: cmp.changes, rows: O.comparisonRows(ra, rb, cmp.changes, opt) });
+  const texts = blocks.filter((b) => b.type === 'p').map((b) => b.runs.map((r) => r.text).join(''));
+  assert.deepEqual(texts.filter((t) => t.startsWith('□')), ['□ 개정이유', '□ 개정 주요내용 요약', '□ 신 ․ 구조문 대비표', '□ 붙임 : 연구윤리 규정 일부개정(안) 전문 1부. 끝.']);
+  assert.ok(texts.includes('  ㅇ 법 개정 반영'));
+  assert.ok(texts.includes('    - 위원 수 조정'));
+  const sum = O.summaryRows(cmp.changes);
+  assert.deepEqual(sum.map((g) => g.kind), ['신설', '개정', '삭제']);
+  assert.deepEqual(sum[0].lines, ['◦ 제2조의2(연구부정행위) 신설']);
+  assert.deepEqual(sum[2].lines, ['◦ 제2조(정의) 삭제']);
+  await buildDocument(blocks, { margin: O.COMPARE_STYLE.margin }).save();
 });

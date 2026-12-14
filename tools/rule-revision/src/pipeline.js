@@ -1,4 +1,4 @@
-// 파일 두 개(현행·개정안 HWPX) → 분석 → 산출물 네 개(HWPX)
+// 파일 두 개(현행·개정안 HWPX) → 분석 → 산출물(HWPX)
 import { HwpxDoc, buildDocument } from './hwpx.js';
 import { writeZip } from './zip.js';
 import { parseRule } from './rule.js';
@@ -23,6 +23,7 @@ export async function analyze(curBytes, revBytes) {
 }
 
 export const OUTPUT_KINDS = [
+  { id: 'approval', name: '결재문서', label: '결재 문서(개정이유·요약·대비표)' },
   { id: 'tagged', name: '규정원본', label: '개정원문(태그 포함)' },
   { id: 'compare', name: '신구대비표', label: '신·구조문 대비표' },
   { id: 'amend', name: '일부개정', label: '개정문' },
@@ -30,7 +31,7 @@ export const OUTPUT_KINDS = [
 ];
 
 export function baseName(title, date) {
-  const d = String(date || '').replace(/\D/g, '').slice(0, 8);
+  const d = /\d/.test(String(date || '')) ? String(date).replace(/\D/g, '').slice(0, 8) : String(date || '');
   const safe = (title || '규정').replace(/[\\/:*?"<>|]/g, '').trim();
   return `${safe}(${d})`;
 }
@@ -39,14 +40,19 @@ export function baseName(title, date) {
 export async function produce(state, options, { reason = '', mainPoints = null, only = null } = {}) {
   const { cur, rev, changes } = state;
   const title = rev.rule.title || cur.rule.title;
-  const base = baseName(title, options.revisionDate);
+  const base = baseName(title, options.revisionDate || (O.isDraft(options) ? '결재용' : ''));
   const want = (id) => !only || only.includes(id);
   const out = [];
+  if (want('approval')) {
+    const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);
+    const blocks = O.approvalBlocks({ title, reason, changes, rows });
+    out.push({ id: 'approval', name: `${base}_결재문서.hwpx`, bytes: await buildDocument(blocks, { margin: O.COMPARE_STYLE.margin }).save() });
+  }
   if (want('tagged')) {
     const doc = await HwpxDoc.open(rev.bytes);
     const paras = doc.paragraphs();
     const log = O.applyTags(doc, paras, parseRule(paras), changes, options);
-    out.push({ id: 'tagged', name: `${base}_규정원본.hwpx`, bytes: await doc.save(), log });
+    out.push({ id: 'tagged', name: `${base}_${O.isDraft(options) ? '개정안전문' : '규정원본'}.hwpx`, bytes: await doc.save(), log });
   }
   if (want('compare')) {
     const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);

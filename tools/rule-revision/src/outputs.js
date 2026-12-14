@@ -1,8 +1,8 @@
 // 산출물: 개정원문(태그 넣기), 신구조문대비표, 개정문, 개정이유(의결안)
-import { tag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
+import { tag, draftTag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
 import { cmpText, ownText, fullLines, lastPara, keyCompare, location } from './rule.js';
 import { hunks, wordDiff, tokenize } from './compare.js';
-import { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText } from './hwpx.js';
+import { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText, colorRanges } from './hwpx.js';
 
 export const DEFAULT_OPTIONS = {
   revisionDate: null, // 개정일(필수)
@@ -34,38 +34,48 @@ export const ro = (w) => { const j = jong(w); return j && j !== 8 ? '으로' : '
 const q = (s) => `“${s}”`;
 
 // ---------------------------------------------------------------- 1. 개정원문
+export const BLUE = '#0000FF';
 /**
  * 개정안 HWPX에 개정 태그와 연혁을 넣는다(문서 객체를 직접 고침).
  * paras: doc.paragraphs() 결과(parseRule에 넣은 것과 같은 배열)
+ * tagStyle 2(결재용): 날짜 없는 태그(<개정>, [본조신설] …)를 파란 글씨로 넣고, 바뀐 글도 파랗게 칠한다.
  * 반환: 넣은 내용 목록(미리보기용)
  */
 export function applyTags(doc, paras, rule, changes, options) {
   const o = { ...DEFAULT_OPTIONS, ...options };
+  const draft = isDraft(o);
   const date = o.revisionDate;
+  const color = o.tagColor || (draft ? BLUE : null);
+  const T = (kind) => (draft ? draftTag(kind) : tag(kind, date, { style: o.tagStyle }));
+  const has = (t, kind) => (draft ? t.trimEnd().endsWith(draftTag(kind)) : hasTagForDate(t, date));
   const log = [];
   const targets = new Map(); // paragraph index -> kind
   const after = []; // [{afterIdx, text}]
+
+  if (draft) paintChanges(doc, paras, changes);
+  else datePending(); // 결재용으로 만든 파일을 다시 넣으면 날짜 없는 태그에 날짜를 넣는다
 
   for (const c of changes) {
     if (c.kind === '삭제') {
       if (c.rev) {
         const i = c.rev.paras[0];
         const t = paras[i].text;
-        if (hasTagForDate(t, date)) continue;
-        const s = /삭\s*제\s*$/.test(stripTags(t).trim()) ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${tag('삭제', date)}`;
+        if (has(t, '삭제')) continue;
+        const ends = /삭\s*제\s*$/.test(stripTags(t).trim());
+        if (draft && ends && replaceInPara(paras[i].p, t.trim().match(/삭\s*제$/)[0], '<삭제>')) { log.push(`${c.loc}: <삭제>`); continue; }
+        const s = !draft && ends ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${T('삭제')}`;
         addRun(i, s); log.push(`${c.loc}: ${s.trim()}`);
       } else {
         // 통째로 빠진 항목: 번호를 되살려 "삭제<날짜>"를 넣는다
         const anchor = restoreAnchor(c);
         if (anchor !== null) {
-          const label = c.cur.level === 'jo' ? `${c.cur.label}` : `${INDENT[c.cur.level]}${c.cur.label}`;
-          after.push({ afterIdx: anchor, text: `${label} ${tag('삭제', date)}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
+          after.push({ afterIdx: anchor, text: `${INDENT[c.cur.level]}${c.cur.label} ${T('삭제')}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
         }
       }
       continue;
     }
     if (c.kind === '본조신설' || c.kind === '제목개정') {
-      const text = tag(c.kind, date);
+      const text = T(c.kind);
       after.push({ afterIdx: lastPara(c.rev), fromIdx: c.rev.paras[0], text, note: `${c.loc}: ${text}` });
       continue;
     }
@@ -83,14 +93,16 @@ export function applyTags(doc, paras, rule, changes, options) {
 
   for (const [i, kind] of targets) {
     const t = paras[i].text;
-    if (hasTagForDate(t, date)) continue;
-    const merged = mergeTrailingTag(t, kind, date);
-    if (merged && merged.already) continue;
-    if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
-      log.push(`${short(t)}: ${merged.to.trim()}`);
-      continue;
+    if (has(t, kind)) continue;
+    if (!draft) {
+      const merged = mergeTrailingTag(t, kind, date);
+      if (merged && merged.already) continue;
+      if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
+        log.push(`${short(t)}: ${merged.to.trim()}`);
+        continue;
+      }
     }
-    const s = `${/\s$/.test(t) ? '' : ' '}${tag(kind, date, { style: o.tagStyle })}`;
+    const s = `${/\s$/.test(t) ? '' : ' '}${T(kind)}`;
     addRun(i, s); log.push(`${short(t)}: ${s.trim()}`);
   }
 
@@ -105,15 +117,39 @@ export function applyTags(doc, paras, rule, changes, options) {
     log.push(a.note);
   }
 
-  if (o.addHistory && rule.history.length && !rule.history.some((h) => hasTagForDate(h.text, date))) {
+  if (o.addHistory && rule.history.length) {
     const h = rule.history[rule.history.length - 1];
-    const line = historyLine(h.text, date);
-    insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line);
-    log.unshift(`연혁: ${line.trim()}`);
+    const line = historyLine(h.text, draft && !date ? draftDate() : date);
+    const done = draft ? rule.history.some((x) => norm(x.text) === norm(line)) : rule.history.some((x) => hasTagForDate(x.text, date));
+    if (!done) {
+      insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line, draft ? tagCharPr(paras[h.idx].p) : undefined);
+      log.unshift(`연혁: ${line.trim()}`);
+    }
   }
   return log;
 
-  function tagCharPr(p) { return o.tagColor ? doc.charPr(lastCharPr(p), { color: o.tagColor }) : lastCharPr(p); }
+  function datePending() {
+    const RE = /<\s*(개정|신설|삭제)\s*>|\[\s*(본조신설|제목개정|전문개정)\s*\]/g;
+    for (const x of paras) {
+      const found = x.text.match(RE);
+      if (!found) continue;
+      for (const m of found) {
+        const kind = m.replace(/[<>[\]\s]/g, '');
+        const to = kind === '삭제' ? `삭제<${fmtDate(date)}>` : T(kind);
+        if (replaceInPara(x.p, m, to)) log.push(`${short(x.text)}: ${m} → ${to}`);
+      }
+      x.text = paraText(x.p);
+    }
+    for (const h of rule.history) {
+      const x = paras[h.idx];
+      const m = /\d{4}\s*\.\s*\d{1,2}\s*\.\s*00\.?/.exec(x.text);
+      if (!m) continue;
+      const line = historyLine(x.text, date);
+      const from = x.text.trim();
+      if (replaceInPara(x.p, from, line.trim())) { log.push(`연혁: ${from} → ${line.trim()}`); x.text = paraText(x.p); h.text = x.text; }
+    }
+  }
+  function tagCharPr(p) { return color ? doc.charPr(lastCharPr(p), { color }) : lastCharPr(p); }
   function addRun(i, s) { appendText(paras[i].p, s, tagCharPr(paras[i].p)); }
   function restoreAnchor(c) {
     // 같은 부모 아래 바로 앞 형제(개정안 기준)의 마지막 문단 뒤
@@ -126,12 +162,65 @@ export function applyTags(doc, paras, rule, changes, options) {
   }
 }
 
+export const isDraft = (o) => Number(o.tagStyle) === 2;
+// 결재 전이라 날을 모를 때 연혁에 쓰는 날짜: 이번 달 00일
+function draftDate() { const d = new Date(); return [String(d.getFullYear()), String(d.getMonth() + 1), '00']; }
+
+/** 결재용: 바뀐 글(개정은 바뀐 낱말, 신설은 문단 전체)을 파랗게 칠한다 */
+function paintChanges(doc, paras, changes) {
+  const whole = (i) => colorRanges(doc, paras[i].p, [[0, Infinity]], BLUE);
+  for (const c of changes) {
+    if (c.kind === '신설' || c.kind === '본조신설') {
+      for (let i = c.rev.paras[0]; i <= lastPara(c.rev); i++) if (paras[i]) whole(i);
+    } else if (c.kind === '삭제' && c.rev) {
+      whole(c.rev.paras[0]);
+    } else if (c.kind === '개정') {
+      const d = tokenDiff(dispText(c.cur), dispText(c.rev));
+      paint(c.rev.paras, d, afterLabel(c.rev));
+    } else if (c.kind === '제목개정' && c.rev.title) {
+      const d = tokenDiff(c.cur.title || '', c.rev.title);
+      const t = paras[c.rev.paras[0]].text;
+      paint([c.rev.paras[0]], d, Math.max(0, t.indexOf(c.rev.label)) + c.rev.label.length);
+    }
+  }
+
+  // 바뀐 낱말(+)을 문단 글에서 차례로 찾아 칠한다
+  function paint(pidx, ops, start) {
+    const ranges = new Map();
+    let k = 0; let pos = start; let lastPlus = null;
+    for (const op of ops) {
+      if (op.op === '-' || !isWord(op.t)) continue;
+      let at = -1;
+      while (k < pidx.length) { at = paras[pidx[k]].text.indexOf(op.t, pos); if (at >= 0) break; k++; pos = 0; lastPlus = null; }
+      if (at < 0) break;
+      const t = paras[pidx[k]].text;
+      if (op.op === '+') {
+        if (!ranges.has(k)) ranges.set(k, []);
+        const list = ranges.get(k);
+        if (lastPlus && /^\s*$/.test(t.slice(lastPlus[1], at))) lastPlus[1] = at + op.t.length;
+        else { lastPlus = [at, at + op.t.length]; list.push(lastPlus); }
+      } else lastPlus = null;
+      pos = at + op.t.length;
+    }
+    for (const [k2, list] of ranges) colorRanges(doc, paras[pidx[k2]].p, list, BLUE);
+  }
+  // 항목 번호·조 제목 뒤부터 찾는다
+  function afterLabel(n) {
+    const t = paras[n.paras[0]].text;
+    let at = t.indexOf(n.label);
+    if (at < 0) return 0;
+    at += n.label.length;
+    if (n.level === 'jo' && n.title) { const e = t.indexOf(n.title, at); if (e >= 0) at = e + n.title.length; }
+    return at;
+  }
+}
+
 const short = (t) => (stripTags(t).trim().slice(0, 18) + (t.length > 18 ? '…' : ''));
 
 /** 기존 연혁 줄 모양을 따라 새 줄을 만든다: "개정 2020. 7. 24" → "개정 2025. 12. 11" */
 export function historyLine(sample, date) {
   const m = /(\d{4})(\s*[.\-/]\s*)(\d{1,2})(\s*[.\-/]\s*)(\d{1,2})(\s*\.?)/.exec(sample);
-  const d = fmtDate(date).match(/\d+/g);
+  const d = Array.isArray(date) ? date : fmtDate(date).match(/\d+/g);
   let out = sample;
   if (m) {
     const pad = (n, s) => (s.length === 2 && s[0] === '0' ? String(n).padStart(2, '0') : String(n));
@@ -241,6 +330,8 @@ function sideRuns(ops, side, makeHyphen) {
 }
 
 const sp = (s) => s.replace(/[\s 　]+/g, ' ').trim();
+// 대비표에 보이는 글: 태그를 빼되 DLMS가 태그로 읽지 않는 것("(신설2016.7.11.)")은 남긴다
+const dispText = (n) => sp(stripTags(ownText(n), { strict: true }));
 const OMIT_L = '(생 략)';
 const OMIT_R = '(현행과 같음)';
 
@@ -297,8 +388,8 @@ export function comparisonRows(cur, rev, changes, options) {
 
   // 항목 자체의 글: 바뀌었으면 밑줄 비교, 아니면 (생 략)/(현행과 같음), 글이 없으면 null
   function body(a, b, kinds) {
-    const L = sp(stripTags(ownText(a), { strict: true }));
-    const R = sp(stripTags(ownText(b), { strict: true }));
+    const L = dispText(a);
+    const R = dispText(b);
     if (!L && !R) return [null, null];
     if (kinds.has('개정') && L !== R) {
       const d = tokenDiff(L, R);
@@ -481,6 +572,73 @@ export function reasonBlocks({ title, revisionDate, reason, mainPoints, referenc
     ...mainPoints.map((l) => ({ type: 'p', runs: [{ text: ` ${l}` }] })),
     { type: 'p', runs: [{ text: '4. 참고사항' }], bold: true },
     ...(references || [' 가. 신․구조문 대비표 : 별첨1', ' 나. 관련규정 : 별첨2']).map((l) => ({ type: 'p', runs: [{ text: l }] })),
+  ];
+}
+
+// ---------------------------------------------------------------- 5. 결재 문서(개정이유 + 요약 + 대비표 + 붙임)
+const MYEONGJO = '휴먼명조';
+
+/** 개정이유 글을 "  ㅇ …" / "    - …" 줄로 */
+export function reasonLines(reason) {
+  const lines = String(reason || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return ['  ㅇ '];
+  return lines.map((l) => (/^[-–·ㆍ]/.test(l) ? `    - ${l.replace(/^[-–·ㆍ]\s*/, '')}` : `  ㅇ ${l.replace(/^[○ㅇ◦•o]\s*/, '')}`));
+}
+
+/** 개정 주요내용 요약 표의 줄: 구분(신설·개정·삭제)마다 조 목록 */
+export function summaryRows(changes) {
+  const byJo = new Map();
+  for (const c of changes) {
+    const j = top(c.rev || c.cur);
+    if (!byJo.has(j.key)) byJo.set(j.key, { jo: j, cur: c.cur ? top(c.cur) : null, kinds: [] });
+    byJo.get(j.key).kinds.push(c);
+  }
+  const groups = { 신설: [], 개정: [], 삭제: [] };
+  for (const v of [...byJo.values()].sort((x, y) => keyCompare(x.jo.key, y.jo.key))) {
+    const ks = v.kinds;
+    const head = `${v.jo.label}${(v.jo.title ?? v.cur?.title) ? `(${v.jo.title ?? v.cur.title})` : ''}`;
+    if (ks.some((c) => c.kind === '본조신설')) { groups.신설.push(`◦ ${head} 신설`); continue; }
+    if (ks.every((c) => c.kind === '삭제') && ks.some((c) => c.level === 'jo')) { groups.삭제.push(`◦ ${head} 삭제`); continue; }
+    const what = [];
+    if (ks.some((c) => c.kind === '제목개정')) what.push('제목 변경');
+    for (const c of ks) {
+      if (c.kind === '제목개정') continue;
+      const where = c.level === 'jo' ? '본문' : location(c.rev || c.cur).replace(v.jo.label, '');
+      what.push(`${where} ${c.kind}`);
+    }
+    groups.개정.push(`◦ ${head} 개정`, ...[...new Set(what)].map((w) => `  - ${w}`));
+  }
+  return Object.entries(groups).filter(([, l]) => l.length).map(([k, lines]) => ({ kind: k, lines }));
+}
+
+/** 결재 문서 블록. rows: comparisonRows 결과 */
+export function approvalBlocks({ title, reason, changes, rows }) {
+  const S = COMPARE_STYLE;
+  const body = (text, indent) => ({ type: 'p', runs: [{ text }], size: 1400, font: MYEONGJO, indent });
+  const blank = { type: 'p', runs: [{ text: '' }], size: 800 };
+  const gothic = (paras, extra = {}) => ({ font: S.font, size: S.size, valign: 'CENTER', paras, ...extra });
+  return [
+    { type: 'table', width: 47341, widths: [1], rows: [[{ font: 'HY견고딕', size: 1900, height: 3195, valign: 'CENTER', paras: [{ runs: [{ text: `${title} 일부개정(안)` }], align: 'CENTER' }] }]] },
+    blank,
+    sectionHead('□ 개정이유'),
+    ...reasonLines(reason).map((l) => body(l, l.startsWith('    -') ? -2600 : -1800)),
+    blank,
+    sectionHead('□ 개정 주요내용 요약'),
+    {
+      type: 'table', width: 49488, widths: [11240, 38248], header: 1,
+      rows: [
+        [gothic([{ runs: [{ text: '구 분', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 }), gothic([{ runs: [{ text: '내 용', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 })],
+        ...summaryRows(changes).map((g) => [
+          gothic([{ runs: [{ text: `조문 ${g.kind}`, bold: true }], align: 'CENTER' }]),
+          gothic(g.lines.map((l) => ({ runs: [{ text: l }], align: 'JUSTIFY', indent: l.startsWith('◦') ? -1514 : -2503 }))),
+        ]),
+      ],
+    },
+    blank,
+    sectionHead('□ 신 ․ 구조문 대비표'),
+    comparisonTable(rows),
+    blank,
+    sectionHead(`□ 붙임 : ${title} 일부개정(안) 전문 1부. 끝.`),
   ];
 }
 

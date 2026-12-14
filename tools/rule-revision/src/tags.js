@@ -20,7 +20,7 @@ export function stripTags(s, { strict = false } = {}) {
 
 export function isDeletedText(s) {
   const t = s.replace(SQUARE, '').replace(PAREN, '');
-  return DELETED.test(t);
+  return DELETED.test(t) || /^\s*<\s*삭\s*제\s*>\s*$/.test(t); // 결재용 태그 "<삭제>"
 }
 
 export const norm = (s) => stripTags(s).replace(/[\s 　]+/g, ' ').trim();
@@ -48,6 +48,12 @@ export function tag(kind, date, { style = 0, fill = 0 } = {}) {
   if (kind === '본조신설' || kind === '제목개정' || kind === '전문개정') return `[${kind} ${d}]`;
   if (kind === '삭제') return `삭제<${d}>`;
   return style === 1 ? `(${kind} ${d})` : `<${kind} ${d}>`;
+}
+
+/** 결재용(날짜 없는) 태그: 결재가 끝나면 날짜를 넣는다. <개정> <신설> <삭제> [본조신설] [제목개정] */
+export function draftTag(kind) {
+  if (kind === '본조신설' || kind === '제목개정' || kind === '전문개정') return `[${kind}]`;
+  return `<${kind}>`;
 }
 
 /**

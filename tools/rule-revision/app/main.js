@@ -190,8 +190,11 @@ function render() {
   const lines = O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, o);
   $('amendSheet').innerHTML = `<div class="sheet narrow">${lines.map((l) => (l.kind === 'title' ? `<p class="t">${esc(l.text)}</p>` : l.kind === 'addenda-title' ? `<p class="c">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`)).join('')}</div>`;
 
-  const base = baseName(state.rev.rule.title || state.cur.rule.title, o.revisionDate);
-  for (const b of document.querySelectorAll('[data-dl]')) b.title = `${base}_${OUTPUT_KINDS.find((k) => k.id === b.dataset.dl).name}.hwpx`;
+  const base = baseName(state.rev.rule.title || state.cur.rule.title, o.revisionDate || (O.isDraft(o) ? '결재용' : ''));
+  for (const b of document.querySelectorAll('[data-dl]')) {
+    const k = OUTPUT_KINDS.find((x) => x.id === b.dataset.dl);
+    b.title = `${base}_${k.id === 'tagged' && O.isDraft(o) ? '개정안전문' : k.name}.hwpx`;
+  }
   if (view === 'tagged') renderTagged();
 }
 
@@ -292,14 +295,15 @@ function search() {
 async function renderTagged() {
   if (!state) return;
   const o = options();
-  if (!o.revisionDate) { $('taggedSheet').innerHTML = '<div class="msg">개정일을 넣으면 태그를 넣은 원문을 보여 줍니다</div>'; $('tagCount').textContent = 0; return; }
+  if (!o.revisionDate && !O.isDraft(o)) { $('taggedSheet').innerHTML = '<div class="msg">개정일을 넣으면 태그를 넣은 원문을 보여 줍니다</div>'; $('tagCount').textContent = 0; return; }
   if (!taggedCache) {
     const [f] = await produce(state, o, { only: ['tagged'] });
     const doc = await HwpxDoc.open(f.bytes);
     taggedCache = { log: f.log, texts: doc.paragraphs().map((p) => p.text) };
   }
-  const d = fmtDate(o.revisionDate).replace(/\.$/, '');
-  const mark = (t) => t.split(/(<[^<>]*>|\[[^[\]]*\]|\([^()]*\d{4}\.[^()]*\)|^\s*개\s*정\s+\d{4}\.[\d. ]+$)/).map((part, i) => (i % 2 && part.includes(d) ? `<span class="tag">${esc(part)}</span>` : esc(part))).join('');
+  const d = o.revisionDate ? fmtDate(o.revisionDate).replace(/\.$/, '') : null;
+  const isNew = (part) => (d ? part.includes(d) : /^<(개정|신설|삭제)>$|^\[(본조신설|제목개정)\]$|\. 00\.?$/.test(part.trim()));
+  const mark = (t) => t.split(/(<[^<>]*>|\[[^[\]]*\]|\([^()]*\d{4}\.[^()]*\)|^\s*개\s*정\s+\d{4}\.[\d. ]+$)/).map((part, i) => (i % 2 && isNew(part) ? `<span class="tag">${esc(part)}</span>` : esc(part))).join('');
   $('tagCount').textContent = taggedCache.log.length;
   $('taggedSheet').innerHTML = `<div class="sheet narrow">${taggedCache.texts.map((t) => `<p>${mark(t)}</p>`).join('')}</div>`;
 }
@@ -321,13 +325,13 @@ async function renderJobs() {
 async function download(only) {
   if (!state) return;
   const o = options();
-  if (!o.revisionDate) { toast('개정일을 넣어 주세요'); show('setup'); $('revisionDate').focus(); return; }
+  if (!o.revisionDate && !O.isDraft(o)) { toast('개정일을 넣어 주세요(결재용 태그는 비워도 됨)'); show('setup'); $('revisionDate').focus(); return; }
   const mainPoints = $('mainPoints').value.split('\n').filter((l) => l.trim());
   const out = await produce(state, o, { reason: $('reason').value, mainPoints, only });
   const tagged = out.find((f) => f.id === 'tagged');
   $('log').textContent = tagged ? `개정원문에 넣은 태그 ${tagged.log.length}개${tagged.log.length ? '' : ' (같은 날짜 태그가 이미 있음)'}` : '';
   if (out.length === 1) save(out[0].name, out[0].bytes);
-  else save(`${baseName(state.rev.rule.title, o.revisionDate)}_개정산출물.zip`, await bundle(out));
+  else save(`${baseName(state.rev.rule.title, o.revisionDate || '결재용')}_개정산출물.zip`, await bundle(out));
 }
 
 function save(name, bytes) {

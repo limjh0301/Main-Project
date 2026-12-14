@@ -233,10 +233,10 @@
           <label class="drop" id="drop-cur"><input type="file" accept=".hwpx,.hwp"><span class="btn dark">파일 선택</span><span class="file">지금 시행 중인 규정 HWPX를 끌어 놓거나 선택</span></label></td></tr>
         <tr><th>개정안<span class="req">*</span></th><td>
           <label class="drop" id="drop-rev"><input type="file" accept=".hwpx,.hwp"><span class="btn dark">파일 선택</span><span class="file">내용만 고친 규정 전문 HWPX (태그는 없어도 됨)</span></label></td></tr>
-        <tr><th>개정일<span class="req">*</span></th><td><input type="date" id="revisionDate"><span class="hint">태그와 연혁에 쓰는 날짜</span></td></tr>
+        <tr><th>개정일<span class="req">*</span></th><td><input type="date" id="revisionDate"><span class="hint">태그와 연혁에 쓰는 날짜 (결재용 태그는 비워도 됨)</span></td></tr>
         <tr><th>시행일</th><td><input type="date" id="enforceDate"><span class="hint">비우면 부칙을 "공포한 날부터 시행한다"로 씁니다</span></td></tr>
         <tr><th>문서 종류</th><td><select id="docKind"><option>규정</option><option>세칙</option><option>지침</option><option>요령</option><option>기준</option></select></td></tr>
-        <tr><th>태그 모양</th><td><select id="tagStyle"><option value="0">&lt;개정 2025. 12. 11.&gt;</option><option value="1">(개정 2025. 12. 11.)</option></select></td></tr>
+        <tr><th>태그 모양</th><td><select id="tagStyle"><option value="0">&lt;개정 2025. 12. 11.&gt;</option><option value="1">(개정 2025. 12. 11.)</option><option value="2">결재용: &lt;개정&gt; [본조신설] (날짜 없이, 바뀐 곳 파란 글씨)</option></select><span class="hint">결재용 파일을 결재 뒤 다시 넣고 개정일을 넣으면 태그에 날짜가 들어갑니다</span></td></tr>
         <tr><th>선택 사항</th><td><div class="checks">
           <label><input type="checkbox" id="hangBase">호·목을 고치면 태그를 항(항이 없으면 조)에 붙이기</label>
           <label><input type="checkbox" id="makeHyphen">신구조문 대비표 개정안 칸에서 안 바뀐 글자를 －로 표시</label>
@@ -246,7 +246,7 @@
       </table>
       <div class="box">
         <b>HWP 파일</b>은 한글에서 <b>파일 → 다른 이름으로 저장하기 → 파일 형식: 한글 표준 문서(*.hwpx)</b>로 저장한 뒤 넣으세요.<br>
-        고칠 곳이 나중에 생기면 <b>개정안만 고쳐서 다시 넣으면</b> 산출물 네 가지가 모두 다시 만들어집니다. 작업은 작업 목록에 저장됩니다.
+        고칠 곳이 나중에 생기면 <b>개정안만 고쳐서 다시 넣으면</b> 산출물이 모두 다시 만들어집니다. 작업은 작업 목록에 저장됩니다.
       </div>
       <div class="btns"><button class="btn" id="goChanges" disabled>바뀐 곳 보기</button></div>
     </section>
@@ -290,7 +290,7 @@
 
     <section class="view" id="v-compare" hidden>
       <div id="compareSheet"></div>
-      <div class="btns"><button class="btn line" data-print>인쇄</button><button class="btn" data-dl="compare">신구조문 대비표 받기</button></div>
+      <div class="btns"><button class="btn line" data-print>인쇄</button><button class="btn line" data-dl="approval">결재 문서 받기</button><button class="btn" data-dl="compare">신구조문 대비표 받기</button></div>
     </section>
 
     <section class="view" id="v-amend" hidden>
@@ -306,10 +306,10 @@
 
     <section class="view" id="v-reason" hidden>
       <table class="form">
-        <tr><th>제안이유</th><td><textarea id="reason" placeholder="○ 「○○법」 개정에 따라 관련 조문을 정비하려는 것임"></textarea></td></tr>
+        <tr><th>제안이유</th><td><textarea id="reason" placeholder="○ 「○○법」 개정에 따라 관련 조문을 정비하려는 것임"></textarea><div class="hint" style="margin:4px 0 0">결재 문서의 □ 개정이유에도 씁니다. 한 줄이 “ㅇ” 하나, “-”로 시작하면 아래 줄</div></td></tr>
         <tr><th>주요내용</th><td><textarea id="mainPoints" style="min-height:140px"></textarea><div class="hint" style="margin:4px 0 0">바뀐 곳으로 채웠습니다. 고쳐 써도 됩니다</div></td></tr>
       </table>
-      <div class="btns"><button class="btn line" id="resetPoints">주요내용 다시 채우기</button><button class="btn" data-dl="reason">개정이유 받기</button></div>
+      <div class="btns"><button class="btn line" id="resetPoints">주요내용 다시 채우기</button><button class="btn line" data-dl="approval">결재 문서 받기</button><button class="btn" data-dl="reason">개정이유 받기</button></div>
     </section>
 
     <section class="view" id="v-jobs" hidden>
@@ -330,12 +330,13 @@
         <li><b>바뀐 곳</b>에서 조·항·호·목마다 바뀐 내용을 확인합니다. 왼쪽 조문을 누르면 그 조만 봅니다.</li>
         <li><b>점검</b>에서 경고, 용어 바꾸기 누락, 낱말 찾기로 빠진 곳을 확인합니다.</li>
         <li><b>신구조문 대비표·개정문·개정원문</b>을 미리 보고, <b>개정이유</b>에 제안이유를 씁니다.</li>
-        <li><b>산출물 모두 받기</b>로 네 가지 HWPX를 ZIP 하나로 받습니다. 하나씩 받을 수도 있습니다.</li>
+        <li><b>산출물 모두 받기</b>로 HWPX 다섯 개를 ZIP 하나로 받습니다. 하나씩 받을 수도 있습니다.</li>
+        <li>결재 올릴 때는 태그 모양을 <b>결재용</b>으로 고르고 <b>결재 문서</b>와 <b>개정안 전문</b>을 받습니다. 결재 뒤에는 그 전문을 개정안으로 다시 넣고 개정일을 넣으면 태그에 날짜가 들어갑니다.</li>
       </ol>
       <h3 class="sec">고칠 곳이 나중에 생기면</h3>
       <p><b>작업 목록</b>에서 작업을 열고 고친 개정안을 다시 넣으면 산출물이 모두 다시 만들어집니다. 이미 같은 날짜 태그가 들어간 파일을 넣어도 태그가 두 번 붙지 않습니다.</p>
       <h3 class="sec">산출물</h3>
-      <p>개정원문(규정원본), 신구조문 대비표, 개정문(일부개정), 개정이유(의결안)를 모두 HWPX로 만듭니다. 파일 이름은 <b>규정명(개정일)_종류.hwpx</b>입니다.</p>
+      <p>결재 문서(개정이유·요약·대비표), 개정원문(규정원본), 신구조문 대비표, 개정문(일부개정), 개정이유(의결안)를 모두 HWPX로 만듭니다. 파일 이름은 <b>규정명(개정일)_종류.hwpx</b>입니다.</p>
       <h3 class="sec">저장 위치</h3>
       <p>작업 목록과 설정은 이 PC의 브라우저 안에만 저장됩니다. 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
     </section>
@@ -749,6 +750,18 @@ class HwpxDoc {
     return id;
   }
 
+  /** 실선 테두리 + 배경색 borderFill */
+  filledBorder(face) {
+    this._fills = this._fills || new Map();
+    if (this._fills.has(face)) return this._fills.get(face);
+    const base = kids(findDeep(this.header, 'hh:borderFills'), 'hh:borderFill').find((n) => attr(n, 'id') === this.solidBorder());
+    const n = clone(base);
+    n.children.push(el('hc:fillBrush', {}, [el('hc:winBrush', { faceColor: face, hatchColor: '#000000', alpha: 0 })]));
+    const id = this._append('hh:borderFills', 'hh:borderFill', n);
+    this._fills.set(face, id);
+    return id;
+  }
+
   /** 실선 테두리 borderFill */
   solidBorder() {
     if (this._border) return this._border;
@@ -829,6 +842,38 @@ function appendText(p, str, charPrId) {
   const at = p.children.findIndex((c) => c.type === 'el' && c.name === 'hp:linesegarray');
   const run = makeRun(str, charPrId ?? lastCharPr(p));
   if (at < 0) p.children.push(run); else p.children.splice(at, 0, run);
+  invalidateLayout(p);
+}
+
+/**
+ * 문단 글자 범위([[시작, 끝)] — paraText 기준)의 글자색을 바꾼다. 범위에 걸친 run은 쪼갠다.
+ * 글 말고 다른 것(조판 부호 등)이 든 run은 쪼개지 않고 통째로 바꾼다.
+ */
+function colorRanges(doc, p, ranges, color) {
+  if (!ranges.length) return;
+  const inR = (i) => ranges.some(([a, b]) => i >= a && i < b);
+  const out = [];
+  let off = 0;
+  for (const c of p.children) {
+    if (!(c.type === 'el' && c.name === 'hp:run')) { out.push(c); continue; }
+    const ts = kids(c, 'hp:t');
+    const s = ts.map(tText).join('');
+    const cp = attr(c, 'charPrIDRef');
+    const simple = s && c.children.every((x) => x.type === 'el' && x.name === 'hp:t') && ts.every((t) => t.children.every((x) => x.type === 'text'));
+    if (!simple) {
+      if (s && [...Array(s.length).keys()].some((k) => inR(off + k))) setAttr(c, 'charPrIDRef', doc.charPr(cp, { color }));
+      out.push(c); off += s.length; continue;
+    }
+    let k = 0;
+    while (k < s.length) {
+      const on = inR(off + k);
+      let e = k + 1; while (e < s.length && inR(off + e) === on) e++;
+      out.push(makeRun(s.slice(k, e), on ? doc.charPr(cp, { color }) : cp));
+      k = e;
+    }
+    off += s.length;
+  }
+  p.children = out;
   invalidateLayout(p);
 }
 
@@ -927,7 +972,7 @@ function table(doc, b, pageWidth, para) {
   const rowH = 282;
   const cellPara = (c) => (pb) => para({ font: c.font, size: c.size, ...pb });
   const rows = b.rows.map((cells, r) => el('hp:tr', {}, cells.map((c, ci) => el('hp:tc', {
-    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: border,
+    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: c.fill ? doc.filledBorder(c.fill) : border,
   }, [
     el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
       (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map(cellPara(c))),
@@ -951,7 +996,7 @@ function table(doc, b, pageWidth, para) {
   ]);
 }
 
-return { HwpBinaryError, sniff, HwpxDoc, paraText, invalidateLayout, lastCharPr, makeRun, appendText, replaceInPara, insertParaAfter, buildDocument };
+return { HwpBinaryError, sniff, HwpxDoc, paraText, invalidateLayout, lastCharPr, makeRun, appendText, colorRanges, replaceInPara, insertParaAfter, buildDocument };
 })();
 
 __m["src/tags.js"] = (() => {
@@ -977,7 +1022,7 @@ function stripTags(s, { strict = false } = {}) {
 
 function isDeletedText(s) {
   const t = s.replace(SQUARE, '').replace(PAREN, '');
-  return DELETED.test(t);
+  return DELETED.test(t) || /^\s*<\s*삭\s*제\s*>\s*$/.test(t); // 결재용 태그 "<삭제>"
 }
 
 const norm = (s) => stripTags(s).replace(/[\s 　]+/g, ' ').trim();
@@ -1007,6 +1052,12 @@ function tag(kind, date, { style = 0, fill = 0 } = {}) {
   return style === 1 ? `(${kind} ${d})` : `<${kind} ${d}>`;
 }
 
+/** 결재용(날짜 없는) 태그: 결재가 끝나면 날짜를 넣는다. <개정> <신설> <삭제> [본조신설] [제목개정] */
+function draftTag(kind) {
+  if (kind === '본조신설' || kind === '제목개정' || kind === '전문개정') return `[${kind}]`;
+  return `<${kind}>`;
+}
+
 /**
  * 문단 끝에 이미 태그가 있으면 날짜를 이어 붙인 새 태그를 돌려준다.
  * <개정 2020. 7. 24.> + 개정 2025. 12. 11. → <개정 2020. 7. 24., 2025. 12. 11.>
@@ -1033,7 +1084,7 @@ function hasTagForDate(paraText, date, opts = {}) {
 
 const HISTORY_RE = /^\s*[ㆍ·(\[]?\s*(제\s*정|(?:일부|전부|전문|전면|부분)?\s*개\s*정|폐\s*지|시\s*행)(?:\(\d+\))?\s*[:\s]*(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*\.?\s*[)\]]?\s*$/;
 
-return { stripTags, isDeletedText, norm, fmtDate, fmtKoreanDate, tag, mergeTrailingTag, hasTagForDate, HISTORY_RE };
+return { stripTags, isDeletedText, norm, fmtDate, fmtKoreanDate, tag, draftTag, mergeTrailingTag, hasTagForDate, HISTORY_RE };
 })();
 
 __m["src/rule.js"] = (() => {
@@ -1363,10 +1414,10 @@ return { compareRules, tokenize, wordDiff, hunks, searchRule };
 
 __m["src/outputs.js"] = (() => {
 // 산출물: 개정원문(태그 넣기), 신구조문대비표, 개정문, 개정이유(의결안)
-const { tag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } = __m["src/tags.js"];
+const { tag, draftTag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } = __m["src/tags.js"];
 const { cmpText, ownText, fullLines, lastPara, keyCompare, location } = __m["src/rule.js"];
 const { hunks, wordDiff, tokenize } = __m["src/compare.js"];
-const { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText } = __m["src/hwpx.js"];
+const { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText, colorRanges } = __m["src/hwpx.js"];
 
 const DEFAULT_OPTIONS = {
   revisionDate: null, // 개정일(필수)
@@ -1398,38 +1449,48 @@ const ro = (w) => { const j = jong(w); return j && j !== 8 ? '으로' : '로'; }
 const q = (s) => `“${s}”`;
 
 // ---------------------------------------------------------------- 1. 개정원문
+const BLUE = '#0000FF';
 /**
  * 개정안 HWPX에 개정 태그와 연혁을 넣는다(문서 객체를 직접 고침).
  * paras: doc.paragraphs() 결과(parseRule에 넣은 것과 같은 배열)
+ * tagStyle 2(결재용): 날짜 없는 태그(<개정>, [본조신설] …)를 파란 글씨로 넣고, 바뀐 글도 파랗게 칠한다.
  * 반환: 넣은 내용 목록(미리보기용)
  */
 function applyTags(doc, paras, rule, changes, options) {
   const o = { ...DEFAULT_OPTIONS, ...options };
+  const draft = isDraft(o);
   const date = o.revisionDate;
+  const color = o.tagColor || (draft ? BLUE : null);
+  const T = (kind) => (draft ? draftTag(kind) : tag(kind, date, { style: o.tagStyle }));
+  const has = (t, kind) => (draft ? t.trimEnd().endsWith(draftTag(kind)) : hasTagForDate(t, date));
   const log = [];
   const targets = new Map(); // paragraph index -> kind
   const after = []; // [{afterIdx, text}]
+
+  if (draft) paintChanges(doc, paras, changes);
+  else datePending(); // 결재용으로 만든 파일을 다시 넣으면 날짜 없는 태그에 날짜를 넣는다
 
   for (const c of changes) {
     if (c.kind === '삭제') {
       if (c.rev) {
         const i = c.rev.paras[0];
         const t = paras[i].text;
-        if (hasTagForDate(t, date)) continue;
-        const s = /삭\s*제\s*$/.test(stripTags(t).trim()) ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${tag('삭제', date)}`;
+        if (has(t, '삭제')) continue;
+        const ends = /삭\s*제\s*$/.test(stripTags(t).trim());
+        if (draft && ends && replaceInPara(paras[i].p, t.trim().match(/삭\s*제$/)[0], '<삭제>')) { log.push(`${c.loc}: <삭제>`); continue; }
+        const s = !draft && ends ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${T('삭제')}`;
         addRun(i, s); log.push(`${c.loc}: ${s.trim()}`);
       } else {
         // 통째로 빠진 항목: 번호를 되살려 "삭제<날짜>"를 넣는다
         const anchor = restoreAnchor(c);
         if (anchor !== null) {
-          const label = c.cur.level === 'jo' ? `${c.cur.label}` : `${INDENT[c.cur.level]}${c.cur.label}`;
-          after.push({ afterIdx: anchor, text: `${label} ${tag('삭제', date)}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
+          after.push({ afterIdx: anchor, text: `${INDENT[c.cur.level]}${c.cur.label} ${T('삭제')}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
         }
       }
       continue;
     }
     if (c.kind === '본조신설' || c.kind === '제목개정') {
-      const text = tag(c.kind, date);
+      const text = T(c.kind);
       after.push({ afterIdx: lastPara(c.rev), fromIdx: c.rev.paras[0], text, note: `${c.loc}: ${text}` });
       continue;
     }
@@ -1447,14 +1508,16 @@ function applyTags(doc, paras, rule, changes, options) {
 
   for (const [i, kind] of targets) {
     const t = paras[i].text;
-    if (hasTagForDate(t, date)) continue;
-    const merged = mergeTrailingTag(t, kind, date);
-    if (merged && merged.already) continue;
-    if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
-      log.push(`${short(t)}: ${merged.to.trim()}`);
-      continue;
+    if (has(t, kind)) continue;
+    if (!draft) {
+      const merged = mergeTrailingTag(t, kind, date);
+      if (merged && merged.already) continue;
+      if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
+        log.push(`${short(t)}: ${merged.to.trim()}`);
+        continue;
+      }
     }
-    const s = `${/\s$/.test(t) ? '' : ' '}${tag(kind, date, { style: o.tagStyle })}`;
+    const s = `${/\s$/.test(t) ? '' : ' '}${T(kind)}`;
     addRun(i, s); log.push(`${short(t)}: ${s.trim()}`);
   }
 
@@ -1469,15 +1532,39 @@ function applyTags(doc, paras, rule, changes, options) {
     log.push(a.note);
   }
 
-  if (o.addHistory && rule.history.length && !rule.history.some((h) => hasTagForDate(h.text, date))) {
+  if (o.addHistory && rule.history.length) {
     const h = rule.history[rule.history.length - 1];
-    const line = historyLine(h.text, date);
-    insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line);
-    log.unshift(`연혁: ${line.trim()}`);
+    const line = historyLine(h.text, draft && !date ? draftDate() : date);
+    const done = draft ? rule.history.some((x) => norm(x.text) === norm(line)) : rule.history.some((x) => hasTagForDate(x.text, date));
+    if (!done) {
+      insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line, draft ? tagCharPr(paras[h.idx].p) : undefined);
+      log.unshift(`연혁: ${line.trim()}`);
+    }
   }
   return log;
 
-  function tagCharPr(p) { return o.tagColor ? doc.charPr(lastCharPr(p), { color: o.tagColor }) : lastCharPr(p); }
+  function datePending() {
+    const RE = /<\s*(개정|신설|삭제)\s*>|\[\s*(본조신설|제목개정|전문개정)\s*\]/g;
+    for (const x of paras) {
+      const found = x.text.match(RE);
+      if (!found) continue;
+      for (const m of found) {
+        const kind = m.replace(/[<>[\]\s]/g, '');
+        const to = kind === '삭제' ? `삭제<${fmtDate(date)}>` : T(kind);
+        if (replaceInPara(x.p, m, to)) log.push(`${short(x.text)}: ${m} → ${to}`);
+      }
+      x.text = paraText(x.p);
+    }
+    for (const h of rule.history) {
+      const x = paras[h.idx];
+      const m = /\d{4}\s*\.\s*\d{1,2}\s*\.\s*00\.?/.exec(x.text);
+      if (!m) continue;
+      const line = historyLine(x.text, date);
+      const from = x.text.trim();
+      if (replaceInPara(x.p, from, line.trim())) { log.push(`연혁: ${from} → ${line.trim()}`); x.text = paraText(x.p); h.text = x.text; }
+    }
+  }
+  function tagCharPr(p) { return color ? doc.charPr(lastCharPr(p), { color }) : lastCharPr(p); }
   function addRun(i, s) { appendText(paras[i].p, s, tagCharPr(paras[i].p)); }
   function restoreAnchor(c) {
     // 같은 부모 아래 바로 앞 형제(개정안 기준)의 마지막 문단 뒤
@@ -1490,12 +1577,65 @@ function applyTags(doc, paras, rule, changes, options) {
   }
 }
 
+const isDraft = (o) => Number(o.tagStyle) === 2;
+// 결재 전이라 날을 모를 때 연혁에 쓰는 날짜: 이번 달 00일
+function draftDate() { const d = new Date(); return [String(d.getFullYear()), String(d.getMonth() + 1), '00']; }
+
+/** 결재용: 바뀐 글(개정은 바뀐 낱말, 신설은 문단 전체)을 파랗게 칠한다 */
+function paintChanges(doc, paras, changes) {
+  const whole = (i) => colorRanges(doc, paras[i].p, [[0, Infinity]], BLUE);
+  for (const c of changes) {
+    if (c.kind === '신설' || c.kind === '본조신설') {
+      for (let i = c.rev.paras[0]; i <= lastPara(c.rev); i++) if (paras[i]) whole(i);
+    } else if (c.kind === '삭제' && c.rev) {
+      whole(c.rev.paras[0]);
+    } else if (c.kind === '개정') {
+      const d = tokenDiff(dispText(c.cur), dispText(c.rev));
+      paint(c.rev.paras, d, afterLabel(c.rev));
+    } else if (c.kind === '제목개정' && c.rev.title) {
+      const d = tokenDiff(c.cur.title || '', c.rev.title);
+      const t = paras[c.rev.paras[0]].text;
+      paint([c.rev.paras[0]], d, Math.max(0, t.indexOf(c.rev.label)) + c.rev.label.length);
+    }
+  }
+
+  // 바뀐 낱말(+)을 문단 글에서 차례로 찾아 칠한다
+  function paint(pidx, ops, start) {
+    const ranges = new Map();
+    let k = 0; let pos = start; let lastPlus = null;
+    for (const op of ops) {
+      if (op.op === '-' || !isWord(op.t)) continue;
+      let at = -1;
+      while (k < pidx.length) { at = paras[pidx[k]].text.indexOf(op.t, pos); if (at >= 0) break; k++; pos = 0; lastPlus = null; }
+      if (at < 0) break;
+      const t = paras[pidx[k]].text;
+      if (op.op === '+') {
+        if (!ranges.has(k)) ranges.set(k, []);
+        const list = ranges.get(k);
+        if (lastPlus && /^\s*$/.test(t.slice(lastPlus[1], at))) lastPlus[1] = at + op.t.length;
+        else { lastPlus = [at, at + op.t.length]; list.push(lastPlus); }
+      } else lastPlus = null;
+      pos = at + op.t.length;
+    }
+    for (const [k2, list] of ranges) colorRanges(doc, paras[pidx[k2]].p, list, BLUE);
+  }
+  // 항목 번호·조 제목 뒤부터 찾는다
+  function afterLabel(n) {
+    const t = paras[n.paras[0]].text;
+    let at = t.indexOf(n.label);
+    if (at < 0) return 0;
+    at += n.label.length;
+    if (n.level === 'jo' && n.title) { const e = t.indexOf(n.title, at); if (e >= 0) at = e + n.title.length; }
+    return at;
+  }
+}
+
 const short = (t) => (stripTags(t).trim().slice(0, 18) + (t.length > 18 ? '…' : ''));
 
 /** 기존 연혁 줄 모양을 따라 새 줄을 만든다: "개정 2020. 7. 24" → "개정 2025. 12. 11" */
 function historyLine(sample, date) {
   const m = /(\d{4})(\s*[.\-/]\s*)(\d{1,2})(\s*[.\-/]\s*)(\d{1,2})(\s*\.?)/.exec(sample);
-  const d = fmtDate(date).match(/\d+/g);
+  const d = Array.isArray(date) ? date : fmtDate(date).match(/\d+/g);
   let out = sample;
   if (m) {
     const pad = (n, s) => (s.length === 2 && s[0] === '0' ? String(n).padStart(2, '0') : String(n));
@@ -1605,6 +1745,8 @@ function sideRuns(ops, side, makeHyphen) {
 }
 
 const sp = (s) => s.replace(/[\s 　]+/g, ' ').trim();
+// 대비표에 보이는 글: 태그를 빼되 DLMS가 태그로 읽지 않는 것("(신설2016.7.11.)")은 남긴다
+const dispText = (n) => sp(stripTags(ownText(n), { strict: true }));
 const OMIT_L = '(생 략)';
 const OMIT_R = '(현행과 같음)';
 
@@ -1661,8 +1803,8 @@ function comparisonRows(cur, rev, changes, options) {
 
   // 항목 자체의 글: 바뀌었으면 밑줄 비교, 아니면 (생 략)/(현행과 같음), 글이 없으면 null
   function body(a, b, kinds) {
-    const L = sp(stripTags(ownText(a), { strict: true }));
-    const R = sp(stripTags(ownText(b), { strict: true }));
+    const L = dispText(a);
+    const R = dispText(b);
     if (!L && !R) return [null, null];
     if (kinds.has('개정') && L !== R) {
       const d = tokenDiff(L, R);
@@ -1848,13 +1990,80 @@ function reasonBlocks({ title, revisionDate, reason, mainPoints, references }) {
   ];
 }
 
+// ---------------------------------------------------------------- 5. 결재 문서(개정이유 + 요약 + 대비표 + 붙임)
+const MYEONGJO = '휴먼명조';
+
+/** 개정이유 글을 "  ㅇ …" / "    - …" 줄로 */
+function reasonLines(reason) {
+  const lines = String(reason || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return ['  ㅇ '];
+  return lines.map((l) => (/^[-–·ㆍ]/.test(l) ? `    - ${l.replace(/^[-–·ㆍ]\s*/, '')}` : `  ㅇ ${l.replace(/^[○ㅇ◦•o]\s*/, '')}`));
+}
+
+/** 개정 주요내용 요약 표의 줄: 구분(신설·개정·삭제)마다 조 목록 */
+function summaryRows(changes) {
+  const byJo = new Map();
+  for (const c of changes) {
+    const j = top(c.rev || c.cur);
+    if (!byJo.has(j.key)) byJo.set(j.key, { jo: j, cur: c.cur ? top(c.cur) : null, kinds: [] });
+    byJo.get(j.key).kinds.push(c);
+  }
+  const groups = { 신설: [], 개정: [], 삭제: [] };
+  for (const v of [...byJo.values()].sort((x, y) => keyCompare(x.jo.key, y.jo.key))) {
+    const ks = v.kinds;
+    const head = `${v.jo.label}${(v.jo.title ?? v.cur?.title) ? `(${v.jo.title ?? v.cur.title})` : ''}`;
+    if (ks.some((c) => c.kind === '본조신설')) { groups.신설.push(`◦ ${head} 신설`); continue; }
+    if (ks.every((c) => c.kind === '삭제') && ks.some((c) => c.level === 'jo')) { groups.삭제.push(`◦ ${head} 삭제`); continue; }
+    const what = [];
+    if (ks.some((c) => c.kind === '제목개정')) what.push('제목 변경');
+    for (const c of ks) {
+      if (c.kind === '제목개정') continue;
+      const where = c.level === 'jo' ? '본문' : location(c.rev || c.cur).replace(v.jo.label, '');
+      what.push(`${where} ${c.kind}`);
+    }
+    groups.개정.push(`◦ ${head} 개정`, ...[...new Set(what)].map((w) => `  - ${w}`));
+  }
+  return Object.entries(groups).filter(([, l]) => l.length).map(([k, lines]) => ({ kind: k, lines }));
+}
+
+/** 결재 문서 블록. rows: comparisonRows 결과 */
+function approvalBlocks({ title, reason, changes, rows }) {
+  const S = COMPARE_STYLE;
+  const body = (text, indent) => ({ type: 'p', runs: [{ text }], size: 1400, font: MYEONGJO, indent });
+  const blank = { type: 'p', runs: [{ text: '' }], size: 800 };
+  const gothic = (paras, extra = {}) => ({ font: S.font, size: S.size, valign: 'CENTER', paras, ...extra });
+  return [
+    { type: 'table', width: 47341, widths: [1], rows: [[{ font: 'HY견고딕', size: 1900, height: 3195, valign: 'CENTER', paras: [{ runs: [{ text: `${title} 일부개정(안)` }], align: 'CENTER' }] }]] },
+    blank,
+    sectionHead('□ 개정이유'),
+    ...reasonLines(reason).map((l) => body(l, l.startsWith('    -') ? -2600 : -1800)),
+    blank,
+    sectionHead('□ 개정 주요내용 요약'),
+    {
+      type: 'table', width: 49488, widths: [11240, 38248], header: 1,
+      rows: [
+        [gothic([{ runs: [{ text: '구 분', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 }), gothic([{ runs: [{ text: '내 용', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 })],
+        ...summaryRows(changes).map((g) => [
+          gothic([{ runs: [{ text: `조문 ${g.kind}`, bold: true }], align: 'CENTER' }]),
+          gothic(g.lines.map((l) => ({ runs: [{ text: l }], align: 'JUSTIFY', indent: l.startsWith('◦') ? -1514 : -2503 }))),
+        ]),
+      ],
+    },
+    blank,
+    sectionHead('□ 신 ․ 구조문 대비표'),
+    comparisonTable(rows),
+    blank,
+    sectionHead(`□ 붙임 : ${title} 일부개정(안) 전문 1부. 끝.`),
+  ];
+}
 
 
-return { location, paraText, tokenize, wordDiff, DEFAULT_OPTIONS, eulReul, ro, applyTags, historyLine, charDiff, hyphen, tokenDiff, comparisonRows, COMPARE_STYLE, comparisonTable, sectionHead, comparisonBlocks, amendmentLines, amendmentBlocks, summarize, reasonBlocks };
+
+return { location, paraText, tokenize, wordDiff, DEFAULT_OPTIONS, eulReul, ro, BLUE, applyTags, isDraft, historyLine, charDiff, hyphen, tokenDiff, comparisonRows, COMPARE_STYLE, comparisonTable, sectionHead, comparisonBlocks, amendmentLines, amendmentBlocks, summarize, reasonBlocks, reasonLines, summaryRows, approvalBlocks };
 })();
 
 __m["src/pipeline.js"] = (() => {
-// 파일 두 개(현행·개정안 HWPX) → 분석 → 산출물 네 개(HWPX)
+// 파일 두 개(현행·개정안 HWPX) → 분석 → 산출물(HWPX)
 const { HwpxDoc, buildDocument } = __m["src/hwpx.js"];
 const { writeZip } = __m["src/zip.js"];
 const { parseRule } = __m["src/rule.js"];
@@ -1879,6 +2088,7 @@ async function analyze(curBytes, revBytes) {
 }
 
 const OUTPUT_KINDS = [
+  { id: 'approval', name: '결재문서', label: '결재 문서(개정이유·요약·대비표)' },
   { id: 'tagged', name: '규정원본', label: '개정원문(태그 포함)' },
   { id: 'compare', name: '신구대비표', label: '신·구조문 대비표' },
   { id: 'amend', name: '일부개정', label: '개정문' },
@@ -1886,7 +2096,7 @@ const OUTPUT_KINDS = [
 ];
 
 function baseName(title, date) {
-  const d = String(date || '').replace(/\D/g, '').slice(0, 8);
+  const d = /\d/.test(String(date || '')) ? String(date).replace(/\D/g, '').slice(0, 8) : String(date || '');
   const safe = (title || '규정').replace(/[\\/:*?"<>|]/g, '').trim();
   return `${safe}(${d})`;
 }
@@ -1895,14 +2105,19 @@ function baseName(title, date) {
 async function produce(state, options, { reason = '', mainPoints = null, only = null } = {}) {
   const { cur, rev, changes } = state;
   const title = rev.rule.title || cur.rule.title;
-  const base = baseName(title, options.revisionDate);
+  const base = baseName(title, options.revisionDate || (O.isDraft(options) ? '결재용' : ''));
   const want = (id) => !only || only.includes(id);
   const out = [];
+  if (want('approval')) {
+    const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);
+    const blocks = O.approvalBlocks({ title, reason, changes, rows });
+    out.push({ id: 'approval', name: `${base}_결재문서.hwpx`, bytes: await buildDocument(blocks, { margin: O.COMPARE_STYLE.margin }).save() });
+  }
   if (want('tagged')) {
     const doc = await HwpxDoc.open(rev.bytes);
     const paras = doc.paragraphs();
     const log = O.applyTags(doc, paras, parseRule(paras), changes, options);
-    out.push({ id: 'tagged', name: `${base}_규정원본.hwpx`, bytes: await doc.save(), log });
+    out.push({ id: 'tagged', name: `${base}_${O.isDraft(options) ? '개정안전문' : '규정원본'}.hwpx`, bytes: await doc.save(), log });
   }
   if (want('compare')) {
     const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);
@@ -2154,8 +2369,11 @@ function render() {
   const lines = O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, o);
   $('amendSheet').innerHTML = `<div class="sheet narrow">${lines.map((l) => (l.kind === 'title' ? `<p class="t">${esc(l.text)}</p>` : l.kind === 'addenda-title' ? `<p class="c">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`)).join('')}</div>`;
 
-  const base = baseName(state.rev.rule.title || state.cur.rule.title, o.revisionDate);
-  for (const b of document.querySelectorAll('[data-dl]')) b.title = `${base}_${OUTPUT_KINDS.find((k) => k.id === b.dataset.dl).name}.hwpx`;
+  const base = baseName(state.rev.rule.title || state.cur.rule.title, o.revisionDate || (O.isDraft(o) ? '결재용' : ''));
+  for (const b of document.querySelectorAll('[data-dl]')) {
+    const k = OUTPUT_KINDS.find((x) => x.id === b.dataset.dl);
+    b.title = `${base}_${k.id === 'tagged' && O.isDraft(o) ? '개정안전문' : k.name}.hwpx`;
+  }
   if (view === 'tagged') renderTagged();
 }
 
@@ -2256,14 +2474,15 @@ function search() {
 async function renderTagged() {
   if (!state) return;
   const o = options();
-  if (!o.revisionDate) { $('taggedSheet').innerHTML = '<div class="msg">개정일을 넣으면 태그를 넣은 원문을 보여 줍니다</div>'; $('tagCount').textContent = 0; return; }
+  if (!o.revisionDate && !O.isDraft(o)) { $('taggedSheet').innerHTML = '<div class="msg">개정일을 넣으면 태그를 넣은 원문을 보여 줍니다</div>'; $('tagCount').textContent = 0; return; }
   if (!taggedCache) {
     const [f] = await produce(state, o, { only: ['tagged'] });
     const doc = await HwpxDoc.open(f.bytes);
     taggedCache = { log: f.log, texts: doc.paragraphs().map((p) => p.text) };
   }
-  const d = fmtDate(o.revisionDate).replace(/\.$/, '');
-  const mark = (t) => t.split(/(<[^<>]*>|\[[^[\]]*\]|\([^()]*\d{4}\.[^()]*\)|^\s*개\s*정\s+\d{4}\.[\d. ]+$)/).map((part, i) => (i % 2 && part.includes(d) ? `<span class="tag">${esc(part)}</span>` : esc(part))).join('');
+  const d = o.revisionDate ? fmtDate(o.revisionDate).replace(/\.$/, '') : null;
+  const isNew = (part) => (d ? part.includes(d) : /^<(개정|신설|삭제)>$|^\[(본조신설|제목개정)\]$|\. 00\.?$/.test(part.trim()));
+  const mark = (t) => t.split(/(<[^<>]*>|\[[^[\]]*\]|\([^()]*\d{4}\.[^()]*\)|^\s*개\s*정\s+\d{4}\.[\d. ]+$)/).map((part, i) => (i % 2 && isNew(part) ? `<span class="tag">${esc(part)}</span>` : esc(part))).join('');
   $('tagCount').textContent = taggedCache.log.length;
   $('taggedSheet').innerHTML = `<div class="sheet narrow">${taggedCache.texts.map((t) => `<p>${mark(t)}</p>`).join('')}</div>`;
 }
@@ -2285,13 +2504,13 @@ async function renderJobs() {
 async function download(only) {
   if (!state) return;
   const o = options();
-  if (!o.revisionDate) { toast('개정일을 넣어 주세요'); show('setup'); $('revisionDate').focus(); return; }
+  if (!o.revisionDate && !O.isDraft(o)) { toast('개정일을 넣어 주세요(결재용 태그는 비워도 됨)'); show('setup'); $('revisionDate').focus(); return; }
   const mainPoints = $('mainPoints').value.split('\n').filter((l) => l.trim());
   const out = await produce(state, o, { reason: $('reason').value, mainPoints, only });
   const tagged = out.find((f) => f.id === 'tagged');
   $('log').textContent = tagged ? `개정원문에 넣은 태그 ${tagged.log.length}개${tagged.log.length ? '' : ' (같은 날짜 태그가 이미 있음)'}` : '';
   if (out.length === 1) save(out[0].name, out[0].bytes);
-  else save(`${baseName(state.rev.rule.title, o.revisionDate)}_개정산출물.zip`, await bundle(out));
+  else save(`${baseName(state.rev.rule.title, o.revisionDate || '결재용')}_개정산출물.zip`, await bundle(out));
 }
 
 function save(name, bytes) {
