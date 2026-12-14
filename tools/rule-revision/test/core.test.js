@@ -344,3 +344,17 @@ test('변경 내역 글자 비교: 바뀐 글 사이에 우연히 같은 낱글�
     { op: '=', text: '계약' }, { op: '+', text: '상대' }, { op: '=', text: '자를 ' }, { op: '+', text: '제출' }, { op: '=', text: '받아' },
   ]);
 });
+
+test('띄어쓰기·쉼표가 섞인 괄호 태그에 날짜만 더한 것은 바뀐 것으로 보지 않는다', async () => {
+  const h = '제3조(정의) 용어의 정의는 다음과 같다.(개정 2020.09.10. 2021.11.14. 2022.12.06., 2025. 12. 9.)';
+  assert.equal(stripTags(h), '제3조(정의) 용어의 정의는 다음과 같다.');
+  const base = ['지침', '제정 2015. 3. 1.', '제1조(목적) 목적이다.'];
+  const tail = ['부      칙', '이 지침은 2015년 3월 1일부터 시행한다.'];
+  const a = parseRule((await makeDoc([...base, h, '1. 가를 말한다.', '2. 나를 말한다.', ...tail])).paragraphs());
+  const b = parseRule((await makeDoc([...base, h.replace('9.)', '9., 2026. 12. 15.)'), '1. 가를 말한다.', '2. 다를 말한다.', ...tail])).paragraphs());
+  const c = compareRules(a, b).changes;
+  assert.deepEqual(c.map((x) => x.loc), ['제3조제2호']);
+  const rows = O.comparisonRows(a, b, c, {});
+  assert.equal(rows[0].left[0].runs.map((r) => r.text).join(''), '제3조(정의)  (생 략)');
+  assert.equal(rows[0].right[0].runs.map((r) => r.text).join(''), '제3조(정의)  (현행과 같음)');
+});
