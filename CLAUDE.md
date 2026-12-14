@@ -23,9 +23,17 @@ Main-Project/
         ├── Resume-DlmsWork.ps1       # Main script (Windows PowerShell 5.1+, UTF-8 BOM)
         ├── run-resume.bat            # Double-click / drag-and-drop launcher
         └── tests/Test-ResumeDlmsWork.ps1
+    └── rule-revision/                # DLMS-free tool: 현행+개정안 HWPX → 개정원문/신구대비표/개정문/개정이유
+        ├── src/                      # Plain ES modules shared by browser and Node (no dependencies)
+        ├── app/                      # index.html + main.js (UI)
+        ├── test/                     # node:test
+        ├── scripts/build.mjs         # Inlines everything into dist/규정개정도우미.html
+        └── dist/규정개정도우미.html    # Built single-file app (committed; rebuild after src/app changes)
 ```
 
-Test: `pwsh -File tools/dlms-resume/tests/Test-ResumeDlmsWork.ps1` (keep .ps1 files UTF-8 with BOM for PowerShell 5.1).
+Tests:
+- `pwsh -File tools/dlms-resume/tests/Test-ResumeDlmsWork.ps1` (keep .ps1 files UTF-8 with BOM for PowerShell 5.1).
+- `cd tools/rule-revision && npm test` then `npm run build` (Node 18+).
 
 *Structure will be updated as the project develops.*
 

@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>규정 개정 도우미</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --line: #dde1e6; --text: #1f2328; --muted: #6a737d;
+    --accent: #2457c5; --accent-soft: #e8efff; --add: #e3f6e8; --add-text: #11622b; --del: #fde8e8; --del-text: #a11a1a;
+    --warn: #fff6dc; --warn-line: #e8c561;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: var(--text); background: var(--bg); }
+  header { background: #1d2b4f; color: #fff; padding: 14px 24px; display: flex; align-items: baseline; gap: 14px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header span { opacity: .75; font-size: 13px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .step { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; text-align: center; font-size: 13px; line-height: 22px; margin-right: 6px; }
+  .drops { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px 16px; text-align: center; cursor: pointer; transition: .15s; position: relative; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop.ok { border-style: solid; border-color: #4caf6a; background: #f3fbf5; }
+  .drop.bad { border-color: #d55; background: #fff3f3; }
+  .drop b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .drop small { color: var(--muted); }
+  .drop .file { margin-top: 8px; font-weight: bold; word-break: break-all; }
+  .drop input { display: none; }
+  .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 20px; }
+  .settings label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .settings label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+  input[type=date], input[type=text], select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: #fff; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: #eef0f3; }
+  .pill.개정, .pill.제목개정 { background: var(--accent-soft); color: var(--accent); }
+  .pill.신설, .pill.본조신설 { background: var(--add); color: var(--add-text); }
+  .pill.삭제 { background: var(--del); color: var(--del-text); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: none; padding: 9px 14px; font: inherit; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: bold; }
+  .tabs .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #d55; color: #fff; font-size: 12px; line-height: 18px; }
+  .tabs .badge[hidden] { display: none; }
+  .pane { display: none; } .pane.on { display: block; }
+  .change { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .change .head { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fafbfc; border-bottom: 1px solid var(--line); }
+  .change .head .loc { font-weight: bold; }
+  .change .body { display: grid; grid-template-columns: 1fr 1fr; }
+  .change .body > div { padding: 10px 12px; white-space: pre-wrap; }
+  .change .body > div + div { border-left: 1px solid var(--line); }
+  .change .body .lab { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  del { background: var(--del); color: var(--del-text); text-decoration: line-through; }
+  ins { background: var(--add); color: var(--add-text); text-decoration: none; }
+  .empty { color: var(--muted); font-style: italic; }
+  .warn { background: var(--warn); border: 1px solid var(--warn-line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .term { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .term ul { margin: 6px 0 0; padding-left: 20px; }
+  mark { background: #ffe58a; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.cmp th, table.cmp td { border: 1px solid #999; padding: 6px 8px; vertical-align: top; white-space: pre-wrap; }
+  table.cmp th { background: #f0f2f5; }
+  table.cmp u { text-decoration: underline; text-underline-offset: 3px; }
+  .doc { background: #fff; border: 1px solid var(--line); padding: 24px 32px; white-space: pre-wrap; font-family: "Batang", "바탕", serif; }
+  .doc .c { text-align: center; font-weight: bold; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button.btn { font: inherit; padding: 9px 16px; border-radius: 7px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #1b47a5; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .log { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .search { display: flex; gap: 8px; margin: 6px 0 10px; }
+  .search input { flex: 1; }
+  #results[hidden] { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; }
+  .toast.on { opacity: .95; }
+  @media (max-width: 760px) { .drops, .change .body { grid-template-columns: 1fr; } .change .body > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+  @media print { header, .drops, .settings, .tabs, .downloads { display: none; } }
+</style>
+</head>
+<body>
+<header><h1>규정 개정 도우미</h1><span>현행 규정과 개정안(HWPX)만 넣으면 개정원문·신구대비표·개정문·개정이유를 만듭니다. 파일은 이 컴퓨터 밖으로 나가지 않습니다.</span></header>
+<main>
+  <section class="card">
+    <h2><span class="step">1</span>파일 넣기</h2>
+    <div class="drops">
+      <label class="drop" id="drop-cur"><input type="file" accept=".hwpx"><b>현행 규정</b><small>지금 시행 중인 규정 (.hwpx)<br>여기로 끌어 놓거나 눌러서 고르세요</small><div class="file"></div></label>
+      <label class="drop" id="drop-rev"><input type="file" accept=".hwpx"><b>개정안</b><small>내용을 고친 규정 전문 (.hwpx)<br>태그는 넣지 않아도 됩니다</small><div class="file"></div></label>
+    </div>
+    <p class="hint">HWP 파일은 한글에서 <b>파일 → 다른 이름으로 저장 → 파일 형식: 한글 표준 문서(*.hwpx)</b>로 저장한 뒤 넣으세요. 고칠 곳이 더 생기면 개정안만 고쳐서 다시 넣으면 됩니다.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>설정</h2>
+    <div class="settings">
+      <label>개정일(태그·연혁 날짜)<input type="date" id="revisionDate"></label>
+      <label>시행일(비우면 "공포한 날부터")<input type="date" id="enforceDate"></label>
+      <label>문서 종류<select id="docKind"><option>규정</option><option>세칙</option><option>지침</option><option>요령</option><option>기준</option></select></label>
+      <label>태그 모양<select id="tagStyle"><option value="0">&lt;개정 2025. 12. 11.&gt;</option><option value="1">(개정 2025. 12. 11.)</option></select></label>
+      <label class="check"><input type="checkbox" id="hangBase">호·목을 고치면 태그를 항(조)에 붙이기</label>
+      <label class="check"><input type="checkbox" id="makeHyphen">대비표 개정안 칸의 같은 글자를 －로</label>
+      <label class="check"><input type="checkbox" id="tagBlue">새 태그를 파란 글씨로</label>
+      <label class="check"><input type="checkbox" id="addHistory">머리 연혁에 개정일 줄 넣기</label>
+    </div>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2><span class="step">3</span>확인하고 내려받기</h2>
+    <div class="summary" id="summary"></div>
+    <div class="tabs" id="tabs">
+      <button data-pane="changes" class="on">바뀐 곳</button>
+      <button data-pane="check">점검<span class="badge" id="checkBadge" hidden></span></button>
+      <button data-pane="compare">신구대비표</button>
+      <button data-pane="amend">개정문</button>
+      <button data-pane="reason">개정이유</button>
+    </div>
+    <div class="pane on" id="pane-changes"></div>
+    <div class="pane" id="pane-check">
+      <div id="warnings"></div>
+      <h3>용어 바꾸기 누락</h3>
+      <p class="hint">한 곳에서 바꾼 낱말이 개정안의 다른 곳에 그대로 남아 있는지 찾습니다.</p>
+      <div id="terms"></div>
+      <h3>낱말 찾기</h3>
+      <div class="search"><input type="text" id="q" placeholder="예: 직원, 「연구개발특별법」 제10조"><button class="btn" id="qbtn">찾기</button></div>
+      <div id="qres"></div>
+    </div>
+    <div class="pane" id="pane-compare"></div>
+    <div class="pane" id="pane-amend"></div>
+    <div class="pane" id="pane-reason">
+      <label class="hint">제안이유<textarea id="reason" placeholder="○ 「○○법」 개정에 따라 관련 조문을 정비하려는 것임"></textarea></label>
+      <label class="hint">주요내용(자동으로 채웠습니다. 고쳐 써도 됩니다)<textarea id="mainPoints" style="min-height:140px"></textarea></label>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="downloads" id="downloads"></div>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script type="module">
+const __m = {};
+__m["src/zip.js"] = (() => {
+// 최소 ZIP 읽기/쓰기. HWPX(OWPML) 패키지 전용.
+// 브라우저와 Node(18+) 모두에서 동작하도록 CompressionStream('deflate-raw')만 쓴다.
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function pipeThrough(bytes, stream) {
+  const out = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(out).arrayBuffer());
+}
+
+const inflateRaw = (b) => pipeThrough(b, new DecompressionStream('deflate-raw'));
+const deflateRaw = (b) => pipeThrough(b, new CompressionStream('deflate-raw'));
+
+const utf8 = new TextEncoder();
+const utf8d = new TextDecoder('utf-8');
+
+/** zip 바이트 → [{name, data(Uint8Array)}] (중앙 디렉터리 순서) */
+async function readZip(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('ZIP 형식이 아닙니다.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP 중앙 디렉터리가 손상되었습니다.');
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true);
+    const xlen = dv.getUint16(p + 30, true);
+    const clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = utf8d.decode(bytes.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith('/')) continue;
+    const lnlen = dv.getUint16(lho + 26, true);
+    const lxlen = dv.getUint16(lho + 28, true);
+    const start = lho + 30 + lnlen + lxlen;
+    const raw = bytes.subarray(start, start + csize);
+    let data;
+    if (method === 0) data = raw.slice();
+    else if (method === 8) data = await inflateRaw(raw);
+    else throw new Error(`지원하지 않는 압축 방식(${method}): ${name}`);
+    entries.push({ name, data });
+  }
+  return entries;
+}
+
+/** [{name, data}] → zip 바이트. 'mimetype'은 맨 앞, 무압축(HWPX 규칙). */
+async function writeZip(entries) {
+  const ordered = [...entries].sort((a, b) => (a.name === 'mimetype' ? -1 : b.name === 'mimetype' ? 1 : 0));
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const e of ordered) {
+    const data = typeof e.data === 'string' ? utf8.encode(e.data) : e.data;
+    const nameBytes = utf8.encode(e.name);
+    const store = e.name === 'mimetype' || data.length === 0;
+    const comp = store ? data : await deflateRaw(data);
+    const crc = crc32(data);
+    const flags = /[^\x00-\x7f]/.test(e.name) ? 0x0800 : 0;
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const ldv = new DataView(lh.buffer);
+    ldv.setUint32(0, 0x04034b50, true);
+    ldv.setUint16(4, 20, true);
+    ldv.setUint16(6, flags, true);
+    ldv.setUint16(8, store ? 0 : 8, true);
+    ldv.setUint16(10, dosTime, true);
+    ldv.setUint16(12, dosDate, true);
+    ldv.setUint32(14, crc, true);
+    ldv.setUint32(18, comp.length, true);
+    ldv.setUint32(22, data.length, true);
+    ldv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    parts.push(lh, comp);
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(ch.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint16(8, flags, true);
+    cdv.setUint16(10, store ? 0 : 8, true);
+    cdv.setUint16(12, dosTime, true);
+    cdv.setUint16(14, dosDate, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, comp.length, true);
+    cdv.setUint32(24, data.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    central.push(ch);
+    offset += lh.length + comp.length;
+  }
+  const cdSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array(22);
+  const edv = new DataView(end.buffer);
+  edv.setUint32(0, 0x06054b50, true);
+  edv.setUint16(8, central.length, true);
+  edv.setUint16(10, central.length, true);
+  edv.setUint32(12, cdSize, true);
+  edv.setUint32(16, offset, true);
+  const all = [...parts, ...central, end];
+  const total = all.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(total);
+  let q = 0;
+  for (const c of all) { out.set(c, q); q += c.length; }
+  return out;
+}
+
+return { crc32, readZip, writeZip };
+})();
+
+__m["src/xml.js"] = (() => {
+// 작은 XML 트리 파서/직렬화기. HWPX 파트를 원형 그대로 다시 쓰는 것이 목적이다.
+// 노드: {type:'el', name, attrs:[[k,v]...], children:[]} | {type:'text', value} | {type:'raw', value}
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e) => {
+    if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+    return ENT[e];
+  });
+}
+const escText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escAttr = (s) => escText(s).replace(/"/g, '&quot;');
+
+function parseXml(src) {
+  const root = { type: 'el', name: '#document', attrs: [], children: [] };
+  const stack = [root];
+  let i = 0;
+  const top = () => stack[stack.length - 1];
+  while (i < src.length) {
+    const lt = src.indexOf('<', i);
+    if (lt < 0) { pushText(src.slice(i)); break; }
+    if (lt > i) pushText(src.slice(i, lt));
+    if (src.startsWith('<?', lt)) {
+      const e = src.indexOf('?>', lt); top().children.push({ type: 'raw', value: src.slice(lt, e + 2) }); i = e + 2;
+    } else if (src.startsWith('<!--', lt)) {
+      const e = src.indexOf('-->', lt); top().children.push({ type: 'raw', value: src.slice(lt, e + 3) }); i = e + 3;
+    } else if (src.startsWith('<![CDATA[', lt)) {
+      const e = src.indexOf(']]>', lt); top().children.push({ type: 'text', value: src.slice(lt + 9, e) }); i = e + 3;
+    } else if (src.startsWith('<!', lt)) {
+      const e = src.indexOf('>', lt); top().children.push({ type: 'raw', value: src.slice(lt, e + 1) }); i = e + 1;
+    } else if (src[lt + 1] === '/') {
+      const e = src.indexOf('>', lt);
+      const name = src.slice(lt + 2, e).trim();
+      const el = stack.pop();
+      if (!el || el.name !== name) throw new Error(`XML 태그가 맞지 않습니다: </${name}>`);
+      i = e + 1;
+    } else {
+      // 여는 태그: 속성 값 안의 '>'를 피해서 끝을 찾는다
+      let j = lt + 1; let q = null;
+      while (j < src.length) {
+        const c = src[j];
+        if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if (c === '>') break;
+        j++;
+      }
+      let body = src.slice(lt + 1, j);
+      const selfClose = body.endsWith('/');
+      if (selfClose) body = body.slice(0, -1);
+      const m = /^([^\s/>]+)/.exec(body);
+      const el = { type: 'el', name: m[1], attrs: [], children: [] };
+      const re = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g; let a;
+      re.lastIndex = m[1].length;
+      while ((a = re.exec(body))) el.attrs.push([a[1], decodeEntities(a[3] !== undefined ? a[3] : a[4])]);
+      top().children.push(el);
+      if (!selfClose) stack.push(el);
+      i = j + 1;
+    }
+  }
+  if (stack.length !== 1) throw new Error('XML이 닫히지 않았습니다.');
+  return root;
+  function pushText(t) { top().children.push({ type: 'text', value: decodeEntities(t) }); }
+}
+
+function serialize(node) {
+  if (node.type === 'text') return escText(node.value);
+  if (node.type === 'raw') return node.value;
+  if (node.name === '#document') return node.children.map(serialize).join('');
+  const attrs = node.attrs.map(([k, v]) => ` ${k}="${escAttr(v)}"`).join('');
+  if (!node.children.length) return `<${node.name}${attrs}/>`;
+  return `<${node.name}${attrs}>${node.children.map(serialize).join('')}</${node.name}>`;
+}
+
+const el = (name, attrs = {}, children = []) => ({
+  type: 'el', name, attrs: Object.entries(attrs).map(([k, v]) => [k, String(v)]), children,
+});
+const text = (value) => ({ type: 'text', value });
+
+function attr(node, k) { const a = node.attrs.find((x) => x[0] === k); return a ? a[1] : null; }
+function setAttr(node, k, v) {
+  const a = node.attrs.find((x) => x[0] === k);
+  if (a) a[1] = String(v); else node.attrs.push([k, String(v)]);
+}
+const kids = (node, name) => node.children.filter((c) => c.type === 'el' && (!name || c.name === name));
+const kid = (node, name) => node.children.find((c) => c.type === 'el' && c.name === name) || null;
+
+function* walk(node) {
+  yield node;
+  if (node.children) for (const c of node.children) yield* walk(c);
+}
+function clone(node) { return JSON.parse(JSON.stringify(node)); }
+
+return { decodeEntities, escText, escAttr, parseXml, serialize, el, text, attr, setAttr, kids, kid, walk, clone };
+})();
+
+__m["src/skeleton.js"] = (() => {
+// 자동 생성 파일: scripts/make-skeleton.py
+// 출처: python-hwpx 7.3.1 hwpx/data/Skeleton.hwpx (Apache-2.0, Copyright 2025-2026 airmang)
+const SKELETON = {
+"mimetype": "application/hwp+zip",
+"version.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hv:HCFVersion xmlns:hv=\"http://www.hancom.co.kr/hwpml/2011/version\" tagetApplication=\"WORDPROCESSOR\" major=\"5\" minor=\"1\" micro=\"1\" buildNumber=\"0\" os=\"1\" xmlVersion=\"1.5\" application=\"Hancom Office Hangul\" appVersion=\"13, 0, 0, 1408 WIN32LEWindows_10\"/>",
+"Preview/PrvText.txt": "\r\n",
+"META-INF/container.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><ocf:container xmlns:ocf=\"urn:oasis:names:tc:opendocument:xmlns:container\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\"><ocf:rootfiles><ocf:rootfile full-path=\"Contents/content.hpf\" media-type=\"application/hwpml-package+xml\"/><ocf:rootfile full-path=\"Preview/PrvText.txt\" media-type=\"text/plain\"/><ocf:rootfile full-path=\"META-INF/container.rdf\" media-type=\"application/rdf+xml\"/></ocf:rootfiles></ocf:container>",
+"META-INF/manifest.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><odf:manifest xmlns:odf=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"/>",
+"META-INF/container.rdf": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"><ns0:hasPart xmlns:ns0=\"http://www.hancom.co.kr/hwpml/2016/meta/pkg#\" rdf:resource=\"Contents/header.xml\"/></rdf:Description><rdf:Description rdf:about=\"Contents/header.xml\"><rdf:type rdf:resource=\"http://www.hancom.co.kr/hwpml/2016/meta/pkg#HeaderFile\"/></rdf:Description><rdf:Description rdf:about=\"\"><ns0:hasPart xmlns:ns0=\"http://www.hancom.co.kr/hwpml/2016/meta/pkg#\" rdf:resource=\"Contents/section0.xml\"/></rdf:Description><rdf:Description rdf:about=\"Contents/section0.xml\"><rdf:type rdf:resource=\"http://www.hancom.co.kr/hwpml/2016/meta/pkg#SectionFile\"/></rdf:Description><rdf:Description rdf:about=\"\"><rdf:type rdf:resource=\"http://www.hancom.co.kr/hwpml/2016/meta/pkg#Document\"/></rdf:Description></rdf:RDF>",
+"Contents/content.hpf": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><opf:package xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" version=\"\" unique-identifier=\"\" id=\"\"><opf:metadata><opf:title/><opf:language>ko</opf:language><opf:meta name=\"creator\" content=\"text\"></opf:meta><opf:meta name=\"subject\" content=\"text\"/><opf:meta name=\"description\" content=\"text\"/><opf:meta name=\"lastsaveby\" content=\"text\"></opf:meta><opf:meta name=\"CreatedDate\" content=\"text\">2025-09-17T04:32:50Z</opf:meta><opf:meta name=\"ModifiedDate\" content=\"text\">2025-09-17T04:33:13Z</opf:meta><opf:meta name=\"date\" content=\"text\">2025년 9월 17일 수요일 오후 1:32:50</opf:meta><opf:meta name=\"keyword\" content=\"text\"/></opf:metadata><opf:manifest><opf:item id=\"header\" href=\"Contents/header.xml\" media-type=\"application/xml\"/><opf:item id=\"section0\" href=\"Contents/section0.xml\" media-type=\"application/xml\"/><opf:item id=\"settings\" href=\"settings.xml\" media-type=\"application/xml\"/></opf:manifest><opf:spine><opf:itemref idref=\"header\" linear=\"yes\"/><opf:itemref idref=\"section0\" linear=\"yes\"/></opf:spine></opf:package>",
+"Contents/header.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hh:head xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" version=\"1.5\" secCnt=\"1\"><hh:beginNum page=\"1\" footnote=\"1\" endnote=\"1\" pic=\"1\" tbl=\"1\" equation=\"1\"/><hh:refList><hh:fontfaces itemCnt=\"7\"><hh:fontface lang=\"HANGUL\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"LATIN\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"HANJA\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"JAPANESE\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"OTHER\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"SYMBOL\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface><hh:fontface lang=\"USER\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font><hh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"><hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/></hh:font></hh:fontface></hh:fontfaces><hh:borderFills itemCnt=\"2\"><hh:borderFill id=\"1\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\"><hh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/></hh:borderFill><hh:borderFill id=\"2\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\"><hh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/><hc:fillBrush><hc:winBrush faceColor=\"none\" hatchColor=\"#999999\" alpha=\"0\"/></hc:fillBrush></hh:borderFill></hh:borderFills><hh:charProperties itemCnt=\"7\"><hh:charPr id=\"0\" height=\"1000\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"1\" height=\"1000\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"2\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"3\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"4\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"-5\" latin=\"-5\" hanja=\"-5\" japanese=\"-5\" other=\"-5\" symbol=\"-5\" user=\"-5\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"5\" height=\"1600\" textColor=\"#2E74B5\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"6\" height=\"1100\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr></hh:charProperties><hh:tabProperties itemCnt=\"3\"><hh:tabPr id=\"0\" autoTabLeft=\"0\" autoTabRight=\"0\"/><hh:tabPr id=\"1\" autoTabLeft=\"1\" autoTabRight=\"0\"/><hh:tabPr id=\"2\" autoTabLeft=\"0\" autoTabRight=\"1\"/></hh:tabProperties><hh:numberings itemCnt=\"1\"><hh:numbering id=\"1\" start=\"0\"><hh:paraHead start=\"1\" level=\"1\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">^1.</hh:paraHead><hh:paraHead start=\"1\" level=\"2\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">^2.</hh:paraHead><hh:paraHead start=\"1\" level=\"3\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">^3)</hh:paraHead><hh:paraHead start=\"1\" level=\"4\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">^4)</hh:paraHead><hh:paraHead start=\"1\" level=\"5\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">(^5)</hh:paraHead><hh:paraHead start=\"1\" level=\"6\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">(^6)</hh:paraHead><hh:paraHead start=\"1\" level=\"7\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"CIRCLED_DIGIT\" charPrIDRef=\"4294967295\" checkable=\"1\">^7</hh:paraHead><hh:paraHead start=\"1\" level=\"8\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"CIRCLED_HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"1\">^8</hh:paraHead><hh:paraHead start=\"1\" level=\"9\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_JAMO\" charPrIDRef=\"4294967295\" checkable=\"0\"/><hh:paraHead start=\"1\" level=\"10\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"ROMAN_SMALL\" charPrIDRef=\"4294967295\" checkable=\"1\"/></hh:numbering></hh:numberings><hh:paraProperties itemCnt=\"20\"><hh:paraPr id=\"0\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"1\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"1500\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"3000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"2\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"1000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"2000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"3\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"1\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"2000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"4000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"4\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"2\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"3000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"6000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"5\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"3\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"4000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"8000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"6\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"4\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"5000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"10000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"7\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"5\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"6000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"12000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"8\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"6\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"7000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"14000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"9\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"10\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"-1310\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"-2620\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"11\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"12\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"1200\" unit=\"HWPUNIT\"/><hc:next value=\"300\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"2400\" unit=\"HWPUNIT\"/><hc:next value=\"600\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"13\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"700\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"1400\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"14\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"1100\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"700\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"2200\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"1400\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"15\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"2200\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"700\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"4400\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"1400\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"16\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\"><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"8\"/></hp:case><hp:default><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/></hp:default></hp:switch><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"9000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"18000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"17\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\"><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"9\"/></hp:case><hp:default><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/></hp:default></hp:switch><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"10000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"20000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"18\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\"><hh:heading type=\"OUTLINE\" idRef=\"0\" level=\"7\"/></hp:case><hp:default><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/></hp:default></hp:switch><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"8000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"16000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"19\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hp:switch><hp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\"><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"800\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/></hp:case><hp:default><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"1600\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/></hp:default></hp:switch><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr></hh:paraProperties><hh:styles itemCnt=\"23\"><hh:style id=\"0\" type=\"PARA\" name=\"바탕글\" engName=\"Normal\" paraPrIDRef=\"0\" charPrIDRef=\"0\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"1\" type=\"PARA\" name=\"본문\" engName=\"Body\" paraPrIDRef=\"1\" charPrIDRef=\"0\" nextStyleIDRef=\"1\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"2\" type=\"PARA\" name=\"개요 1\" engName=\"Outline 1\" paraPrIDRef=\"2\" charPrIDRef=\"0\" nextStyleIDRef=\"2\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"3\" type=\"PARA\" name=\"개요 2\" engName=\"Outline 2\" paraPrIDRef=\"3\" charPrIDRef=\"0\" nextStyleIDRef=\"3\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"4\" type=\"PARA\" name=\"개요 3\" engName=\"Outline 3\" paraPrIDRef=\"4\" charPrIDRef=\"0\" nextStyleIDRef=\"4\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"5\" type=\"PARA\" name=\"개요 4\" engName=\"Outline 4\" paraPrIDRef=\"5\" charPrIDRef=\"0\" nextStyleIDRef=\"5\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"6\" type=\"PARA\" name=\"개요 5\" engName=\"Outline 5\" paraPrIDRef=\"6\" charPrIDRef=\"0\" nextStyleIDRef=\"6\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"7\" type=\"PARA\" name=\"개요 6\" engName=\"Outline 6\" paraPrIDRef=\"7\" charPrIDRef=\"0\" nextStyleIDRef=\"7\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"8\" type=\"PARA\" name=\"개요 7\" engName=\"Outline 7\" paraPrIDRef=\"8\" charPrIDRef=\"0\" nextStyleIDRef=\"8\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"9\" type=\"PARA\" name=\"개요 8\" engName=\"Outline 8\" paraPrIDRef=\"18\" charPrIDRef=\"0\" nextStyleIDRef=\"9\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"10\" type=\"PARA\" name=\"개요 9\" engName=\"Outline 9\" paraPrIDRef=\"16\" charPrIDRef=\"0\" nextStyleIDRef=\"10\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"11\" type=\"PARA\" name=\"개요 10\" engName=\"Outline 10\" paraPrIDRef=\"17\" charPrIDRef=\"0\" nextStyleIDRef=\"11\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"12\" type=\"CHAR\" name=\"쪽 번호\" engName=\"Page Number\" paraPrIDRef=\"0\" charPrIDRef=\"1\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"13\" type=\"CHAR\" name=\"줄 번호\" engName=\"Line Number\" paraPrIDRef=\"0\" charPrIDRef=\"0\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"14\" type=\"PARA\" name=\"머리말\" engName=\"Header\" paraPrIDRef=\"9\" charPrIDRef=\"2\" nextStyleIDRef=\"14\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"15\" type=\"PARA\" name=\"각주\" engName=\"Footnote\" paraPrIDRef=\"10\" charPrIDRef=\"3\" nextStyleIDRef=\"15\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"16\" type=\"PARA\" name=\"미주\" engName=\"Endnote\" paraPrIDRef=\"10\" charPrIDRef=\"3\" nextStyleIDRef=\"16\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"17\" type=\"PARA\" name=\"메모\" engName=\"Memo\" paraPrIDRef=\"11\" charPrIDRef=\"4\" nextStyleIDRef=\"17\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"18\" type=\"PARA\" name=\"차례 제목\" engName=\"TOC Heading\" paraPrIDRef=\"12\" charPrIDRef=\"5\" nextStyleIDRef=\"18\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"19\" type=\"PARA\" name=\"차례 1\" engName=\"TOC 1\" paraPrIDRef=\"13\" charPrIDRef=\"6\" nextStyleIDRef=\"19\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"20\" type=\"PARA\" name=\"차례 2\" engName=\"TOC 2\" paraPrIDRef=\"14\" charPrIDRef=\"6\" nextStyleIDRef=\"20\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"21\" type=\"PARA\" name=\"차례 3\" engName=\"TOC 3\" paraPrIDRef=\"15\" charPrIDRef=\"6\" nextStyleIDRef=\"21\" langID=\"1042\" lockForm=\"0\"/><hh:style id=\"22\" type=\"PARA\" name=\"캡션\" engName=\"Caption\" paraPrIDRef=\"19\" charPrIDRef=\"0\" nextStyleIDRef=\"22\" langID=\"1042\" lockForm=\"0\"/></hh:styles></hh:refList><hh:compatibleDocument targetProgram=\"HWP201X\"><hh:layoutCompatibility/></hh:compatibleDocument><hh:docOption><hh:linkinfo path=\"\" pageInherit=\"0\" footnoteInherit=\"0\"/></hh:docOption><hh:metaTag>{\"name\":\"\"}</hh:metaTag><hh:trackchageConfig flags=\"56\"/></hh:head>",
+"Contents/section0.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hs:sec xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><hp:p id=\"0\" paraPrIDRef=\"0\" styleIDRef=\"0\" pageBreak=\"0\" columnBreak=\"0\" merged=\"0\"><hp:run charPrIDRef=\"0\"><hp:secPr id=\"\" textDirection=\"HORIZONTAL\" spaceColumns=\"1134\" tabStop=\"8000\" tabStopVal=\"4000\" tabStopUnit=\"HWPUNIT\" outlineShapeIDRef=\"1\" memoShapeIDRef=\"0\" textVerticalWidthHead=\"0\" masterPageCnt=\"0\"><hp:grid lineGrid=\"0\" charGrid=\"0\" wonggojiFormat=\"0\"/><hp:startNum pageStartsOn=\"BOTH\" page=\"0\" pic=\"0\" tbl=\"0\" equation=\"0\"/><hp:visibility hideFirstHeader=\"0\" hideFirstFooter=\"0\" hideFirstMasterPage=\"0\" border=\"SHOW_ALL\" fill=\"SHOW_ALL\" hideFirstPageNum=\"0\" hideFirstEmptyLine=\"0\" showLineNumber=\"0\"/><hp:lineNumberShape restartType=\"0\" countBy=\"0\" distance=\"0\" startNumber=\"0\"/><hp:pagePr landscape=\"WIDELY\" width=\"59528\" height=\"84186\" gutterType=\"LEFT_ONLY\"><hp:margin header=\"4252\" footer=\"4252\" gutter=\"0\" left=\"8504\" right=\"8504\" top=\"5668\" bottom=\"4252\"/></hp:pagePr><hp:footNotePr><hp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/><hp:noteLine length=\"-1\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/><hp:noteSpacing betweenNotes=\"283\" belowLine=\"567\" aboveLine=\"850\"/><hp:numbering type=\"CONTINUOUS\" newNum=\"1\"/><hp:placement place=\"EACH_COLUMN\" beneathText=\"0\"/></hp:footNotePr><hp:endNotePr><hp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/><hp:noteLine length=\"14692344\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/><hp:noteSpacing betweenNotes=\"0\" belowLine=\"567\" aboveLine=\"850\"/><hp:numbering type=\"CONTINUOUS\" newNum=\"1\"/><hp:placement place=\"END_OF_DOCUMENT\" beneathText=\"0\"/></hp:endNotePr><hp:pageBorderFill type=\"BOTH\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill><hp:pageBorderFill type=\"EVEN\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill><hp:pageBorderFill type=\"ODD\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill></hp:secPr><hp:ctrl><hp:colPr id=\"\" type=\"NEWSPAPER\" layout=\"LEFT\" colCount=\"1\" sameSz=\"1\" sameGap=\"0\"/></hp:ctrl></hp:run><hp:run charPrIDRef=\"0\"><hp:t/></hp:run><hp:linesegarray><hp:lineseg textpos=\"0\" vertpos=\"0\" vertsize=\"1000\" textheight=\"1000\" baseline=\"850\" spacing=\"600\" horzpos=\"0\" horzsize=\"42520\" flags=\"393216\"/></hp:linesegarray></hp:p></hs:sec>",
+"settings.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><ha:HWPApplicationSetting xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><ha:CaretPosition listIDRef=\"0\" paraIDRef=\"0\" pos=\"16\"/></ha:HWPApplicationSetting>"
+};
+
+return { SKELETON };
+})();
+
+__m["src/hwpx.js"] = (() => {
+// HWPX 문서 열기·읽기·고치기·새로 만들기
+const { readZip, writeZip } = __m["src/zip.js"];
+const { parseXml, serialize, el, text, attr, setAttr, kids, kid, walk, clone } = __m["src/xml.js"];
+const { SKELETON } = __m["src/skeleton.js"];
+
+const dec = new TextDecoder('utf-8');
+
+class HwpBinaryError extends Error {
+  constructor() {
+    super('HWP(한글 97~2022 바이너리) 파일입니다. 한글에서 [다른 이름으로 저장] → 파일 형식 "한글 표준 문서(*.hwpx)"로 저장한 뒤 올려 주세요.');
+    this.code = 'HWP_BINARY';
+  }
+}
+
+function sniff(bytes) {
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return 'hwp';
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return 'zip';
+  return 'unknown';
+}
+
+let idSeq = Date.now() % 1000000000;
+const newId = () => String(++idSeq);
+
+class HwpxDoc {
+  constructor(entries) {
+    this.entries = entries; // [{name, data}]
+    this.parts = new Map(); // name -> parsed xml (수정 대상만)
+    const hpf = this.text('Contents/content.hpf');
+    const hpfXml = parseXml(hpf);
+    const items = new Map();
+    let spine = [];
+    for (const n of walk(hpfXml)) {
+      if (n.type !== 'el') continue;
+      if (n.name.endsWith(':item')) items.set(attr(n, 'id'), attr(n, 'href'));
+      if (n.name.endsWith(':itemref')) spine.push(attr(n, 'idref'));
+    }
+    this.sectionNames = spine.map((id) => items.get(id)).filter((h) => h && /section\d+\.xml$/.test(h));
+    if (!this.sectionNames.length) throw new Error('HWPX 본문(section)을 찾지 못했습니다.');
+    this.headerName = [...items.values()].find((h) => /header\.xml$/.test(h)) || 'Contents/header.xml';
+  }
+
+  static async open(bytes) {
+    const kind = sniff(bytes);
+    if (kind === 'hwp') throw new HwpBinaryError();
+    if (kind !== 'zip') throw new Error('한글 문서(HWPX)가 아닙니다.');
+    const entries = await readZip(bytes);
+    if (!entries.find((e) => e.name === 'Contents/content.hpf')) throw new Error('HWPX 패키지 구조가 아닙니다(content.hpf 없음).');
+    return new HwpxDoc(entries);
+  }
+
+  static blank() {
+    return new HwpxDoc(Object.entries(SKELETON).map(([name, data]) => ({ name, data: new TextEncoder().encode(data) })));
+  }
+
+  text(name) {
+    const e = this.entries.find((x) => x.name === name);
+    if (!e) throw new Error(`HWPX에 ${name}이(가) 없습니다.`);
+    return typeof e.data === 'string' ? e.data : dec.decode(e.data);
+  }
+
+  xml(name) {
+    if (!this.parts.has(name)) this.parts.set(name, parseXml(this.text(name)));
+    return this.parts.get(name);
+  }
+
+  get header() { return this.xml(this.headerName); }
+  sectionRoot(name) { return kid(this.xml(name), 'hs:sec'); }
+
+  /** 본문 최상위 문단 목록: [{p, section, text, hasTable, tableText}] */
+  paragraphs() {
+    const out = [];
+    for (const s of this.sectionNames) {
+      for (const p of kids(this.sectionRoot(s), 'hp:p')) out.push(describe(p, s));
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- 머리(header) 속성
+  _append(listTag, itemTag, node) {
+    const list = findDeep(this.header, listTag);
+    const items = kids(list, itemTag);
+    const id = items.reduce((m, n) => Math.max(m, Number(attr(n, 'id'))), -1) + 1;
+    setAttr(node, 'id', id);
+    list.children.push(node);
+    setAttr(list, 'itemCnt', items.length + 1);
+    return String(id);
+  }
+
+  /** 기존 글자 모양을 복제해 색/밑줄/굵기/크기를 바꾼 새 charPr id를 돌려준다(같은 요청은 재사용) */
+  charPr(baseId = '0', { color, underline, bold, height } = {}) {
+    this._cpCache = this._cpCache || new Map();
+    const key = JSON.stringify([baseId, color, underline, bold, height]);
+    if (this._cpCache.has(key)) return this._cpCache.get(key);
+    const list = findDeep(this.header, 'hh:charProperties');
+    const base = kids(list, 'hh:charPr').find((n) => attr(n, 'id') === String(baseId)) || kids(list, 'hh:charPr')[0];
+    const n = clone(base);
+    if (color) setAttr(n, 'textColor', color);
+    if (height) setAttr(n, 'height', height);
+    if (underline) {
+      const u = kid(n, 'hh:underline');
+      if (u) { setAttr(u, 'type', 'BOTTOM'); setAttr(u, 'shape', 'SOLID'); }
+    }
+    if (bold && !kid(n, 'hh:bold')) {
+      const at = n.children.findIndex((c) => c.type === 'el' && c.name === 'hh:underline');
+      n.children.splice(at < 0 ? n.children.length : at, 0, el('hh:bold'));
+    }
+    const id = this._append('hh:charProperties', 'hh:charPr', n);
+    this._cpCache.set(key, id);
+    return id;
+  }
+
+  /** 문단 모양 복제(정렬, 왼쪽 여백) */
+  paraPr(baseId = '0', { align, left } = {}) {
+    this._ppCache = this._ppCache || new Map();
+    const key = JSON.stringify([baseId, align, left]);
+    if (this._ppCache.has(key)) return this._ppCache.get(key);
+    const list = findDeep(this.header, 'hh:paraProperties');
+    const base = kids(list, 'hh:paraPr').find((n) => attr(n, 'id') === String(baseId)) || kids(list, 'hh:paraPr')[0];
+    const n = clone(base);
+    if (align) setAttr(kid(n, 'hh:align'), 'horizontal', align);
+    if (left !== undefined) for (const m of walk(n)) if (m.type === 'el' && m.name === 'hc:left') setAttr(m, 'value', left);
+    const id = this._append('hh:paraProperties', 'hh:paraPr', n);
+    this._ppCache.set(key, id);
+    return id;
+  }
+
+  /** 실선 테두리 borderFill */
+  solidBorder() {
+    if (this._border) return this._border;
+    const side = (n) => el(n, { type: 'SOLID', width: '0.12 mm', color: '#000000' });
+    const n = el('hh:borderFill', { id: 0, threeD: 0, shadow: 0, centerLine: 'NONE', breakCellSeparateLine: 0 }, [
+      el('hh:slash', { type: 'NONE', Crooked: 0, isCounter: 0 }),
+      el('hh:backSlash', { type: 'NONE', Crooked: 0, isCounter: 0 }),
+      side('hh:leftBorder'), side('hh:rightBorder'), side('hh:topBorder'), side('hh:bottomBorder'),
+      el('hh:diagonal', { type: 'SOLID', width: '0.1 mm', color: '#000000' }),
+    ]);
+    this._border = this._append('hh:borderFills', 'hh:borderFill', n);
+    return this._border;
+  }
+
+  // ---------------------------------------------------------------- 저장
+  async save() {
+    const out = this.entries.map((e) => (this.parts.has(e.name)
+      ? { name: e.name, data: serialize(this.parts.get(e.name)) }
+      : e));
+    return writeZip(out);
+  }
+}
+
+function findDeep(root, tag) {
+  for (const n of walk(root)) if (n.type === 'el' && n.name === tag) return n;
+  throw new Error(`header.xml에 ${tag}이(가) 없습니다.`);
+}
+
+// ---------------------------------------------------------------- 문단 읽기/고치기
+function paraText(p) {
+  let s = '';
+  for (const r of kids(p, 'hp:run')) {
+    for (const c of r.children) {
+      if (c.type !== 'el') continue;
+      if (c.name === 'hp:t') s += tText(c);
+    }
+  }
+  return s;
+}
+
+function tText(t) {
+  let s = '';
+  for (const c of t.children) {
+    if (c.type === 'text') s += c.value;
+    else if (c.type === 'el' && c.name === 'hp:tab') s += '\t';
+    else if (c.type === 'el' && c.name === 'hp:lineBreak') s += '\n';
+  }
+  return s;
+}
+
+function describe(p, section) {
+  let hasTable = false; const cells = [];
+  for (const n of walk(p)) {
+    if (n.type === 'el' && n.name === 'hp:tbl') hasTable = true;
+    if (n.type === 'el' && n.name === 'hp:subList') {
+      for (const q of kids(n, 'hp:p')) cells.push(paraText(q));
+    }
+  }
+  return { p, section, text: paraText(p), hasTable, tableText: cells.join('\n') };
+}
+
+/** 한글이 다시 계산하도록 줄 배치 캐시를 지운다 */
+function invalidateLayout(p) {
+  p.children = p.children.filter((c) => !(c.type === 'el' && c.name === 'hp:linesegarray'));
+}
+
+function lastCharPr(p) {
+  const runs = kids(p, 'hp:run');
+  for (let i = runs.length - 1; i >= 0; i--) if (kid(runs[i], 'hp:t')) return attr(runs[i], 'charPrIDRef');
+  return runs.length ? attr(runs[runs.length - 1], 'charPrIDRef') : '0';
+}
+
+function makeRun(str, charPrId) {
+  return el('hp:run', { charPrIDRef: charPrId }, [str === '' ? el('hp:t') : el('hp:t', {}, [text(str)])]);
+}
+
+function appendText(p, str, charPrId) {
+  const at = p.children.findIndex((c) => c.type === 'el' && c.name === 'hp:linesegarray');
+  const run = makeRun(str, charPrId ?? lastCharPr(p));
+  if (at < 0) p.children.push(run); else p.children.splice(at, 0, run);
+  invalidateLayout(p);
+}
+
+/** 문단 안 한 텍스트 노드에 들어 있는 문자열을 바꾼다. 성공하면 true */
+function replaceInPara(p, from, to) {
+  for (const n of walk(p)) {
+    if (n.type === 'el' && n.name === 'hp:t') {
+      for (const c of n.children) {
+        if (c.type === 'text' && c.value.includes(from)) {
+          c.value = c.value.replace(from, to);
+          invalidateLayout(p);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** 문단 뒤에 같은 모양의 새 문단을 넣는다 */
+function insertParaAfter(sectionRoot, p, str, charPrId) {
+  const n = el('hp:p', {}, []);
+  n.attrs = p.attrs.map(([k, v]) => [k, k === 'id' ? newId() : k === 'pageBreak' || k === 'columnBreak' ? '0' : v]);
+  n.children.push(makeRun(str, charPrId ?? lastCharPr(p)));
+  const i = sectionRoot.children.indexOf(p);
+  sectionRoot.children.splice(i + 1, 0, n);
+  return n;
+}
+
+// ---------------------------------------------------------------- 새 문서 만들기
+/**
+ * 빈 문서에 문단과 표를 채워 만든다.
+ * blocks: [{type:'p', runs:[{text, style}], align, size, bold} | {type:'table', widths:[], rows:[[{runs, align}]], header: n}]
+ * style: 'u'(밑줄) | 'tag'(파란 글씨) | 'b'(굵게)
+ */
+function buildDocument(blocks, { landscape = false } = {}) {
+  const doc = HwpxDoc.blank();
+  const sec = doc.sectionRoot('Contents/section0.xml');
+  const first = kids(sec, 'hp:p')[0];
+  if (landscape) {
+    for (const n of walk(first)) if (n.type === 'el' && n.name === 'hp:pagePr') {
+      const w = attr(n, 'width'); setAttr(n, 'width', attr(n, 'height')); setAttr(n, 'height', w); setAttr(n, 'landscape', 'NARROWLY');
+    }
+  }
+  // 첫 문단(구역 정의)의 빈 글자 run은 그대로 두고, 이후 문단을 붙인다.
+  const pageWidth = landscape ? 84186 - 8504 * 2 : 42520;
+  const cp = (style, size, bold) => {
+    const o = {};
+    if (style === 'u') o.underline = true;
+    if (style === 'tag') o.color = '#0000FF';
+    if (style === 'b' || bold) o.bold = true;
+    if (size) o.height = size;
+    return Object.keys(o).length ? doc.charPr('0', o) : '0';
+  };
+  const para = (b) => {
+    const pp = b.align || b.left ? doc.paraPr('0', { align: b.align, left: b.left }) : '0';
+    const runs = (b.runs && b.runs.length ? b.runs : [{ text: '' }]).map((r) => makeRun(r.text, cp(r.style, b.size, b.bold)));
+    return el('hp:p', { id: newId(), paraPrIDRef: pp, styleIDRef: 0, pageBreak: 0, columnBreak: 0, merged: 0 }, runs);
+  };
+  let firstUsed = false;
+  for (const b of blocks) {
+    let node;
+    if (b.type === 'table') node = table(doc, b, pageWidth, para);
+    else node = para(b);
+    if (!firstUsed && b.type !== 'table') {
+      // 첫 블록은 구역 정의 문단에 글자 run만 옮겨 담는다
+      first.children = first.children.filter((c) => !(c.type === 'el' && (c.name === 'hp:linesegarray')));
+      const runs = kids(first, 'hp:run');
+      const emptyRun = runs.find((r) => !kid(r, 'hp:secPr') && kid(r, 'hp:t'));
+      if (emptyRun) first.children.splice(first.children.indexOf(emptyRun), 1);
+      for (const r of kids(node, 'hp:run')) first.children.push(r);
+      setAttr(first, 'paraPrIDRef', attr(node, 'paraPrIDRef'));
+      firstUsed = true;
+      continue;
+    }
+    firstUsed = true;
+    sec.children.push(node);
+  }
+  for (const p of kids(sec, 'hp:p')) invalidateLayout(p);
+  return doc;
+}
+
+function table(doc, b, pageWidth, para) {
+  const border = doc.solidBorder();
+  const total = b.widths.reduce((s, w) => s + w, 0);
+  const widths = b.widths.map((w) => Math.floor((w / total) * pageWidth));
+  const rowH = 282;
+  const rows = b.rows.map((cells, r) => el('hp:tr', {}, cells.map((c, ci) => el('hp:tc', {
+    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: border,
+  }, [
+    el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
+      (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map((pb) => para(pb))),
+    el('hp:cellAddr', { colAddr: ci, rowAddr: r }),
+    el('hp:cellSpan', { colSpan: 1, rowSpan: 1 }),
+    el('hp:cellSz', { width: widths[ci], height: rowH }),
+    el('hp:cellMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
+  ]))));
+  const tbl = el('hp:tbl', {
+    id: newId(), zOrder: 0, numberingType: 'TABLE', textWrap: 'TOP_AND_BOTTOM', textFlow: 'BOTH_SIDES', lock: 0, dropcapstyle: 'None',
+    pageBreak: 'CELL', repeatHeader: b.header ? 1 : 0, rowCnt: b.rows.length, colCnt: b.widths.length, cellSpacing: 0, borderFillIDRef: border, noAdjust: 0,
+  }, [
+    el('hp:sz', { width: widths.reduce((s, w) => s + w, 0), widthRelTo: 'ABSOLUTE', height: rowH * b.rows.length, heightRelTo: 'ABSOLUTE', protect: 0 }),
+    el('hp:pos', { treatAsChar: 1, affectLSpacing: 0, flowWithText: 1, allowOverlap: 0, holdAnchorAndSO: 0, vertRelTo: 'PARA', horzRelTo: 'COLUMN', vertAlign: 'TOP', horzAlign: 'LEFT', vertOffset: 0, horzOffset: 0 }),
+    el('hp:outMargin', { left: 0, right: 0, top: 0, bottom: 0 }),
+    el('hp:inMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
+    ...rows,
+  ]);
+  return el('hp:p', { id: newId(), paraPrIDRef: 0, styleIDRef: 0, pageBreak: 0, columnBreak: 0, merged: 0 }, [
+    el('hp:run', { charPrIDRef: 0 }, [tbl, el('hp:t')]),
+  ]);
+}
+
+return { HwpBinaryError, sniff, HwpxDoc, paraText, invalidateLayout, lastCharPr, makeRun, appendText, replaceInPara, insertParaAfter, buildDocument };
+})();
+
+__m["src/tags.js"] = (() => {
+// 개정 태그(<개정 2020. 7. 24.>, [본조신설 2021. 3. 19.], 삭제<...> 등) 읽기·만들기
+
+const D = '\\d{2,4}\\s*\\.\\s*\\d{1,2}\\s*\\.\\s*\\d{1,2}\\s*\\.?';
+const KINDS = '개정|신설|삭제|전문개정|전부개정|제목개정|본조신설|본조삭제|이동|종전';
+// <개정 2020. 7. 24., 2021. 1. 1.> <신설 2020. 1. 1., 개정 2021. 1. 1.> <개정> (임시태그)
+const ANGLE = new RegExp(`\\s*<\\s*(?:${KINDS})(?:\\s*${D}|\\s*,\\s*(?:(?:${KINDS})\\s*)?${D}|\\s*\\([^)]*\\))*\\s*>`, 'g');
+// [본조신설 2021. 3. 19.] [제목개정 ...] [종전 제3조는 제4조로 이동 <...>]
+const SQUARE = new RegExp(`\\s*\\[\\s*(?:본조신설|제목개정|전문개정|전부개정|본조삭제|종전)[^\\]]*\\]`, 'g');
+// (개정 2020. 7. 24.) 형식(STYLE=1)
+const PAREN = new RegExp(`\\s*\\(\\s*(?:개정|신설)\\s*${D}(?:\\s*,\\s*(?:(?:개정|신설)\\s*)?${D})*\\s*\\)`, 'g');
+// 삭제<2021. 3. 19.> / 삭제 <...>
+const DELETED = new RegExp(`^\\s*삭\\s*제\\s*(?:<\\s*${D}(?:\\s*,\\s*${D})*\\s*>)?\\s*$`);
+
+function stripTags(s) {
+  return s.replace(SQUARE, '').replace(ANGLE, '').replace(PAREN, '');
+}
+
+function isDeletedText(s) {
+  const t = s.replace(SQUARE, '').replace(PAREN, '');
+  return DELETED.test(t);
+}
+
+const norm = (s) => stripTags(s).replace(/[\s 　]+/g, ' ').trim();
+
+/** 날짜 → "2025. 12. 11." */
+function fmtDate(d, { fill = 0 } = {}) {
+  const [y, m, dd] = toYMD(d);
+  const f = (n) => (fill === 1 ? String(n).padStart(2, '0') : fill === 2 ? String(n).padStart(2, ' ') : String(n));
+  return `${y}. ${f(m)}. ${f(dd)}.`;
+}
+function fmtKoreanDate(d) {
+  const [y, m, dd] = toYMD(d);
+  return `${y}년 ${m}월 ${dd}일`;
+}
+function toYMD(d) {
+  if (d instanceof Date) return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  const m = /(\d{4})\D*(\d{1,2})\D*(\d{1,2})/.exec(String(d));
+  if (!m) throw new Error(`날짜 형식이 아닙니다: ${d}`);
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+/** 새 태그 문자열. style 0: <개정 2025. 12. 11.>, 1: (개정 2025. 12. 11.) */
+function tag(kind, date, { style = 0, fill = 0 } = {}) {
+  const d = fmtDate(date, { fill });
+  if (kind === '본조신설' || kind === '제목개정' || kind === '전문개정') return `[${kind} ${d}]`;
+  if (kind === '삭제') return `삭제<${d}>`;
+  return style === 1 ? `(${kind} ${d})` : `<${kind} ${d}>`;
+}
+
+/**
+ * 문단 끝에 이미 태그가 있으면 날짜를 이어 붙인 새 태그를 돌려준다.
+ * <개정 2020. 7. 24.> + 개정 2025. 12. 11. → <개정 2020. 7. 24., 2025. 12. 11.>
+ * <신설 2020. 1. 1.>  + 개정 2025. 12. 11. → <신설 2020. 1. 1., 개정 2025. 12. 11.>
+ * 반환: {from, to} 또는 null(이어 붙일 태그 없음)
+ */
+function mergeTrailingTag(paraText, kind, date, opts = {}) {
+  const re = new RegExp(`<\\s*(개정|신설)((?:\\s*,?\\s*(?:(?:개정|신설)\\s*)?${D})+)\\s*>\\s*$`);
+  const m = re.exec(paraText.trimEnd());
+  if (!m) return null;
+  const d = fmtDate(date, opts);
+  if (m[2].includes(d.replace(/\.$/, ''))) return { from: m[0], to: m[0], already: true };
+  const body = m[1] + m[2];
+  const kindsUsed = body.match(/개정|신설/g);
+  const lastKind = kindsUsed[kindsUsed.length - 1];
+  const add = lastKind === kind ? `, ${d}` : `, ${kind} ${d}`;
+  const inner = m[0].replace(/\s*>\s*$/, '');
+  return { from: m[0], to: `${inner}${add}>` };
+}
+
+function hasTagForDate(paraText, date, opts = {}) {
+  return paraText.includes(fmtDate(date, opts).replace(/\.$/, ''));
+}
+
+const HISTORY_RE = /^\s*[ㆍ·(\[]?\s*(제\s*정|(?:일부|전부|전문|전면|부분)?\s*개\s*정|폐\s*지|시\s*행)(?:\(\d+\))?\s*[:\s]*(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*\.?\s*[)\]]?\s*$/;
+
+return { stripTags, isDeletedText, norm, fmtDate, fmtKoreanDate, tag, mergeTrailingTag, hasTagForDate, HISTORY_RE };
+})();
+
+__m["src/rule.js"] = (() => {
+// 규정 문단 → 구조(제목, 연혁, 장·절, 조·항·호·목, 부칙, 별표)
+const { norm, stripTags, isDeletedText, HISTORY_RE } = __m["src/tags.js"];
+
+const LEVELS = ['jo', 'hang', 'ho', 'mok', 'se'];
+
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿';
+const GANADA = '가나다라마바사아자차카타파하';
+
+const RE = {
+  heading: /^제\s*(\d+)\s*(편|장|절|관)(?:\s*의\s*(\d+))?(?:\s+(.*))?$/,
+  jo: /^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\))?\s*(.*)$/s,
+  hang: new RegExp(`^([${CIRCLED}])\\s*(.*)$`, 's'),
+  ho: /^(\d{1,3})(?:\s*의\s*(\d+))?\.(?!\d)\s*(.*)$/s,
+  mok: new RegExp(`^([${GANADA}])(?:\\s*의\\s*(\\d+))?\\.\\s*(.*)$`, 's'),
+  se: /^(\d+)\)\s*(.*)$/s,
+  addenda: /^[[<(【]?\s*부\s*칙\s*[\]>)】]?/,
+  appendix: /^[[<(【]\s*(별\s*표|별\s*지|별\s*첨|서\s*식|붙\s*임)/,
+};
+
+/**
+ * paras: [{text}] (문서 순서)
+ * 반환: {title, titleIdx, history:[{idx,text}], headings:[], articles:[node], addenda:[{idx..}], appendices:[], all:[node]}
+ * node: {level, key, label, title, text(태그 포함 원문), paras:[문단 번호], children, parent, deleted}
+ */
+function parseRule(paras) {
+  const rule = { title: '', titleIdx: -1, history: [], headings: [], articles: [], addenda: [], appendices: [], preamble: [], all: [] };
+  let zone = 'front'; // front → body → addenda/appendix
+  let cur = { jo: null, hang: null, ho: null, mok: null, se: null };
+  let last = null;
+  let block = null;
+
+  paras.forEach((p, idx) => {
+    const raw = p.text.replace(/\r/g, '');
+    const t = raw.trim();
+    if (p.hasTable && !t) {
+      if (block) block.paras.push(idx);
+      else if (last) last.tables = [...(last.tables || []), idx];
+      return;
+    }
+    if (!t) return;
+
+    if (RE.appendix.test(t)) { zone = 'appendix'; block = { kind: 'appendix', title: t, paras: [idx] }; rule.appendices.push(block); last = null; return; }
+    if (RE.addenda.test(t) && /^[[<(【]?\s*부\s*칙\s*[\]>)】]?\s*(<.*>|\(.*\))?\s*$/.test(t)) {
+      zone = 'addenda'; block = { kind: 'addenda', title: t, paras: [idx] }; rule.addenda.push(block); last = null; return;
+    }
+    if (zone === 'addenda' || zone === 'appendix') { block.paras.push(idx); return; }
+
+    if (zone === 'front') {
+      if (HISTORY_RE.test(t)) { rule.history.push({ idx, text: t }); return; }
+      if (!rule.title && !RE.jo.test(t) && !RE.heading.test(t)) { rule.title = norm(t); rule.titleIdx = idx; return; }
+    }
+
+    let m;
+    if ((m = RE.heading.exec(t))) {
+      zone = 'body';
+      rule.headings.push({ idx, kind: m[2], key: m[1] + (m[3] ? `-${m[3]}` : ''), text: t });
+      cur = { jo: null, hang: null, ho: null, mok: null, se: null };
+      last = null;
+      return;
+    }
+    if ((m = RE.jo.exec(t)) && (m[3] !== undefined || /^(삭\s*제|<|\[|$)/.test((m[4] || '').trim()))) {
+      zone = 'body';
+      const node = mk('jo', m[1] + (m[2] ? `-${m[2]}` : ''), `제${m[1]}조${m[2] ? `의${m[2]}` : ''}`, idx);
+      node.title = m[3] !== undefined ? m[3].trim() : null;
+      let rest = m[4] || '';
+      rule.articles.push(node);
+      cur = { jo: node, hang: null, ho: null, mok: null, se: null };
+      last = node;
+      const h = RE.hang.exec(rest.trim());
+      if (h) { node.text = ''; addHang(h, idx); } else node.text = rest;
+      return;
+    }
+    if (!cur.jo) {
+      if (zone === 'front') rule.preamble.push({ idx, text: t });
+      else rule.preamble.push({ idx, text: t });
+      return;
+    }
+    if ((m = RE.hang.exec(t))) { addHang(m, idx); return; }
+    if ((m = RE.ho.exec(t))) {
+      const node = mk('ho', m[1] + (m[2] ? `-${m[2]}` : ''), `${m[1]}${m[2] ? `의${m[2]}` : ''}.`, idx);
+      node.text = m[3];
+      attach(node, cur.hang || cur.jo);
+      cur.ho = node; cur.mok = null; cur.se = null; last = node;
+      return;
+    }
+    if ((m = RE.mok.exec(t)) && (cur.ho || cur.hang)) {
+      const node = mk('mok', m[1] + (m[2] ? `-${m[2]}` : ''), `${m[1]}${m[2] ? `의${m[2]}` : ''}.`, idx);
+      node.text = m[3];
+      attach(node, cur.ho || cur.hang);
+      cur.mok = node; cur.se = null; last = node;
+      return;
+    }
+    if ((m = RE.se.exec(t)) && (cur.mok || cur.ho)) {
+      const node = mk('se', m[1], `${m[1]})`, idx);
+      node.text = m[2];
+      attach(node, cur.mok || cur.ho);
+      cur.se = node; last = node;
+      return;
+    }
+    // 이어지는 문단
+    if (last) { last.text += `\n${t}`; last.paras.push(idx); }
+  });
+
+  for (const n of rule.all) n.deleted = isDeletedText(ownText(n)) || (!ownText(n).trim() && !n.children.length && !n.tables);
+  return rule;
+
+  function addHang(m, idx) {
+    const num = CIRCLED.indexOf(m[1]) + 1;
+    const node = mk('hang', String(num), m[1], idx);
+    node.text = m[2];
+    attach(node, cur.jo);
+    cur.hang = node; cur.ho = null; cur.mok = null; cur.se = null; last = node;
+  }
+  function mk(level, key, label, idx) {
+    const n = { level, key, label, title: null, text: '', paras: [idx], children: [], parent: null };
+    rule.all.push(n);
+    return n;
+  }
+  function attach(node, parent) { node.parent = parent; parent.children.push(node); }
+}
+
+/** 노드 자신의 글(번호·제목 제외, 태그 포함) */
+const ownText = (n) => n.text || '';
+/** 비교용 정규화 글 */
+const cmpText = (n) => norm(ownText(n));
+
+/** 사람이 읽는 위치: 제3조제1항제2호가목 */
+function location(n) {
+  const chain = [];
+  for (let x = n; x; x = x.parent) chain.unshift(x);
+  return chain.map((x) => {
+    if (x.level === 'jo') return x.label;
+    if (x.level === 'hang') {
+      // 항이 하나뿐인 조(항 번호 없는 조)는 항을 쓰지 않는다
+      return `제${x.key}항`;
+    }
+    const [k, sub] = x.key.split('-');
+    if (x.level === 'ho') return `제${k}호${sub ? `의${sub}` : ''}`;
+    if (x.level === 'mok') return `${k}목${sub ? `의${sub}` : ''}`;
+    return x.label;
+  }).join('');
+}
+
+/** 노드 전체(자손 포함)를 문단 글로 */
+function fullLines(n, { tags = false } = {}) {
+  const t = (s) => (tags ? s : stripTags(s)).trim();
+  const head = n.level === 'jo' ? `${n.label}${n.title !== null ? `(${n.title})` : ''}` : n.label;
+  const first = [head, t(ownText(n))].filter(Boolean).join(' ');
+  const out = [{ level: n.level, text: first }];
+  for (const c of n.children) out.push(...fullLines(c, { tags }));
+  return out;
+}
+
+/** 문서 순서상 노드(자손 포함)의 마지막 문단 번호 */
+function lastPara(n) {
+  let m = Math.max(...n.paras, ...(n.tables || []));
+  for (const c of n.children) m = Math.max(m, lastPara(c));
+  return m;
+}
+
+function keyCompare(a, b) {
+  const pa = splitKey(a); const pb = splitKey(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? -1; const y = pb[i] ?? -1;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+function splitKey(k) {
+  return k.split('-').map((s) => (/^\d+$/.test(s) ? Number(s) : GANADA.indexOf(s) + 1));
+}
+
+return { LEVELS, parseRule, ownText, cmpText, location, fullLines, lastPara, keyCompare };
+})();
+
+__m["src/compare.js"] = (() => {
+// 현행 규정과 개정안을 조·항·호·목 단위로 맞대어 바뀐 곳을 찾는다
+const { cmpText, keyCompare, location } = __m["src/rule.js"];
+const { norm } = __m["src/tags.js"];
+
+/**
+ * 반환: {changes:[change], warnings:[string], terms:[{from,to,remaining:[...]}]}
+ * change: {kind:'개정'|'신설'|'본조신설'|'삭제'|'제목개정', level, cur, rev, loc, diff?}
+ */
+function compareRules(cur, rev) {
+  const changes = [];
+  const warnings = [];
+  mergeList(cur.articles, rev.articles, null);
+
+  // 조 번호가 통째로 밀린 경우(사이에 끼워 넣고 번호를 다시 매김)
+  const curByText = new Map(cur.articles.filter((a) => cmpText(a) || a.children.length).map((a) => [sig(a), a]));
+  for (const b of rev.articles) {
+    const a = curByText.get(sig(b));
+    if (a && a.key !== b.key && keyCompare(a.key, b.key) < 0 && !a.deleted) {
+      warnings.push(`현행 ${a.label}의 내용이 개정안 ${b.label}에 있습니다. 조 번호를 새로 매기지 말고 가지번호(예: ${a.label}의2)로 끼워 넣으세요. 지금 상태로는 뒤 조문이 모두 개정된 것으로 나옵니다.`);
+      break;
+    }
+  }
+  for (const c of changes) if (c.kind === '삭제' && !c.rev) {
+    warnings.push(`${c.loc}이(가) 개정안에서 통째로 빠졌습니다. 삭제는 번호를 남기고 내용만 지우는 것이 원칙입니다(예: "${c.cur.label} 삭제"). 삭제로 처리했습니다.`);
+  }
+  return { changes, warnings, terms: termCheck(changes, rev) };
+
+  function mergeList(as, bs, parentRev) {
+    const am = new Map(as.map((a) => [a.key, a]));
+    const bm = new Map(bs.map((b) => [b.key, b]));
+    const keys = [...new Set([...as.map((a) => a.key), ...bs.map((b) => b.key)])].sort(keyCompare);
+    for (const k of keys) {
+      const a = am.get(k); const b = bm.get(k);
+      if (a && b) pair(a, b);
+      else if (b) changes.push(mkChange(b.level === 'jo' ? '본조신설' : '신설', null, b));
+      else if (!a.deleted) changes.push(mkChange('삭제', a, null, parentRev));
+    }
+  }
+
+  function pair(a, b) {
+    if (b.deleted && !a.deleted) { changes.push(mkChange('삭제', a, b)); return; }
+    if (b.deleted && a.deleted) return;
+    if (a.deleted && !b.deleted) { changes.push(mkChange(b.level === 'jo' ? '본조신설' : '신설', a, b)); return; }
+    if (a.level === 'jo' && norm(a.title || '') !== norm(b.title || '')) {
+      changes.push({ ...mkChange('제목개정', a, b), diff: wordDiff(norm(a.title || ''), norm(b.title || '')) });
+    }
+    if (cmpText(a) !== cmpText(b)) {
+      changes.push({ ...mkChange('개정', a, b), diff: wordDiff(cmpText(a), cmpText(b)) });
+    }
+    mergeList(a.children, b.children, b);
+  }
+}
+
+function mkChange(kind, cur, rev, parentRev) {
+  const n = rev || cur;
+  return { kind, level: n.level, cur, rev, loc: location(n), parentRev: parentRev || (rev && rev.parent) || null };
+}
+
+const sig = (n) => [n.title, cmpText(n), ...n.children.map(cmpText)].join('|');
+
+// ---------------------------------------------------------------- 낱말 비교
+function tokenize(s) { return s.split(/(\s+)/).filter((x) => x !== ''); }
+
+/** 낱말(공백 포함) 단위 LCS. 반환: [{op:'=', text}|{op:'-', text}|{op:'+', text}] */
+function wordDiff(a, b) {
+  const x = tokenize(a); const y = tokenize(b);
+  const n = x.length; const m = y.length;
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  }
+  const out = [];
+  let i = 0; let j = 0;
+  const push = (op, t) => { const l = out[out.length - 1]; if (l && l.op === op) l.text += t; else out.push({ op, text: t }); };
+  while (i < n && j < m) {
+    if (x[i] === y[j]) { push('=', x[i]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) { push('-', x[i]); i++; } else { push('+', y[j]); j++; }
+  }
+  while (i < n) push('-', x[i++]);
+  while (j < m) push('+', y[j++]);
+  return out;
+}
+
+/**
+ * 바뀐 덩어리 목록: [{before, after, prev, next}] (공백 정리됨)
+ * 같은 자리의 삭제+추가를 한 덩어리로 묶는다.
+ */
+function hunks(diff) {
+  const out = []; let h = null; let prev = '';
+  for (const d of diff) {
+    if (d.op === '=') {
+      if (h) { if (/^\s+$/.test(d.text)) { h.gap += d.text; continue; } h.next = d.text; out.push(h); h = null; }
+      prev = d.text;
+    } else {
+      if (!h) h = { before: '', after: '', prev, next: '', gap: '' };
+      if (h.gap) { h.before += h.gap; h.after += h.gap; h.gap = ''; }
+      if (d.op === '-') h.before += d.text; else h.after += d.text;
+    }
+  }
+  if (h) out.push(h);
+  return out.map((x) => ({ before: x.before.trim(), after: x.after.trim(), prev: x.prev, next: x.next }));
+}
+
+// ---------------------------------------------------------------- 용어 누락 점검
+/** 한 낱말이 다른 낱말로 바뀐 경우, 개정안에 옛 낱말이 남아 있는 곳을 찾는다 */
+function termCheck(changes, rev) {
+  const pairs = new Map();
+  for (const c of changes) {
+    if (c.kind !== '개정' && c.kind !== '제목개정') continue;
+    for (const h of hunks(c.diff)) {
+      const from = core(h.before); const to = core(h.after);
+      if (!from || !to || from === to || from.length < 2) continue;
+      const k = `${from}→${to}`;
+      if (!pairs.has(k)) pairs.set(k, { from, to, where: [] });
+      pairs.get(k).where.push(c.loc);
+    }
+  }
+  const out = [];
+  for (const p of pairs.values()) {
+    // 새 낱말 안에 옛 낱말이 들어 있는 경우("직원"→"직원등")를 빼고 센다
+    const remaining = searchRule(rev, p.from).filter((r) => r.text.split(p.to).join('').includes(p.from));
+    if (remaining.length) out.push({ ...p, remaining });
+  }
+  return out;
+}
+
+// 조사·문장부호를 뗀 낱말 몸통(“직원은” → “직원”)
+const JOSA = /(으로써|으로서|에서는|에게는|으로|에서|에게|까지|부터|이나|이며|이고|하고|과|와|은|는|이|가|을|를|의|에|도|만|로)$/;
+function core(s) {
+  const t = s.replace(/["“”'‘’「」『』()[\]<>.,·ㆍ:;]/g, ' ').trim();
+  if (!t || /\s/.test(t)) return ''; // 여러 낱말이 바뀐 것은 문장 고침으로 보고 용어 점검에서 뺀다
+  return t.replace(JOSA, '') || t;
+}
+
+/** 개정안 전체에서 낱말 찾기 → [{loc, text}] */
+function searchRule(rule, word) {
+  const out = [];
+  if (!word) return out;
+  for (const n of rule.all) {
+    if (n.deleted) continue;
+    const s = norm(`${n.title || ''} ${n.text}`);
+    if (s.includes(word)) out.push({ loc: location(n), text: s });
+  }
+  return out;
+}
+
+return { compareRules, tokenize, wordDiff, hunks, searchRule };
+})();
+
+__m["src/outputs.js"] = (() => {
+// 산출물: 개정원문(태그 넣기), 신구조문대비표, 개정문, 개정이유(의결안)
+const { tag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } = __m["src/tags.js"];
+const { cmpText, fullLines, lastPara, keyCompare, location } = __m["src/rule.js"];
+const { hunks, wordDiff, tokenize } = __m["src/compare.js"];
+const { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText } = __m["src/hwpx.js"];
+
+const DEFAULT_OPTIONS = {
+  revisionDate: null, // 개정일(필수)
+  enforceDate: null, // 시행일(없으면 "공포한 날")
+  docKind: '규정', // 개정문 머리 "규정 제 호"
+  tagStyle: 0, // 0: <개정 …>, 1: (개정 …)
+  hangBase: true, // 호·목 개정 시 태그를 항(항이 없으면 조)에 붙임(KISTI setup.ini HANG_BASE=1)
+  makeHyphen: true, // 신구대비표 개정안 열에서 바뀌지 않은 글자를 －로
+  tagColor: null, // 새 태그 글자색(예: '#0000FF'), null이면 본문과 같게
+  addHistory: true, // 규정 머리의 연혁에 "개정 날짜" 줄 추가
+};
+
+const INDENT = { jo: '', hang: '', ho: ' ', mok: '  ', se: '   ' };
+
+// ---------------------------------------------------------------- 조사
+const DIGIT_JONG = [21, 8, 0, 16, 0, 0, 1, 8, 8, 0];
+function jong(word) {
+  const s = word.replace(/["“”'‘’」』)\]>\s.,]+$/g, '');
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28;
+    if (c >= 48 && c <= 57) return DIGIT_JONG[c - 48];
+    if (/[a-z]/i.test(s[i])) return /[lmnr]/i.test(s[i]) ? 4 : 0;
+  }
+  return 0;
+}
+const eulReul = (w) => (jong(w) ? '을' : '를');
+const ro = (w) => { const j = jong(w); return j && j !== 8 ? '으로' : '로'; };
+const q = (s) => `“${s}”`;
+
+// ---------------------------------------------------------------- 1. 개정원문
+/**
+ * 개정안 HWPX에 개정 태그와 연혁을 넣는다(문서 객체를 직접 고침).
+ * paras: doc.paragraphs() 결과(parseRule에 넣은 것과 같은 배열)
+ * 반환: 넣은 내용 목록(미리보기용)
+ */
+function applyTags(doc, paras, rule, changes, options) {
+  const o = { ...DEFAULT_OPTIONS, ...options };
+  const date = o.revisionDate;
+  const log = [];
+  const targets = new Map(); // paragraph index -> kind
+  const after = []; // [{afterIdx, text}]
+
+  for (const c of changes) {
+    if (c.kind === '삭제') {
+      if (c.rev) {
+        const i = c.rev.paras[0];
+        const t = paras[i].text;
+        if (hasTagForDate(t, date)) continue;
+        const s = /삭\s*제\s*$/.test(stripTags(t).trim()) ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${tag('삭제', date)}`;
+        addRun(i, s); log.push(`${c.loc}: ${s.trim()}`);
+      } else {
+        // 통째로 빠진 항목: 번호를 되살려 "삭제<날짜>"를 넣는다
+        const anchor = restoreAnchor(c);
+        if (anchor !== null) {
+          const label = c.cur.level === 'jo' ? `${c.cur.label}` : `${INDENT[c.cur.level]}${c.cur.label}`;
+          after.push({ afterIdx: anchor, text: `${label} ${tag('삭제', date)}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
+        }
+      }
+      continue;
+    }
+    if (c.kind === '본조신설' || c.kind === '제목개정') {
+      const text = tag(c.kind, date);
+      after.push({ afterIdx: lastPara(c.rev), fromIdx: c.rev.paras[0], text, note: `${c.loc}: ${text}` });
+      continue;
+    }
+    // 개정·신설
+    let target = c.rev;
+    let kind = c.kind;
+    if (o.hangBase && ['ho', 'mok', 'se'].includes(c.level)) {
+      while (target.parent && !['hang', 'jo'].includes(target.level)) target = target.parent;
+      if (target !== c.rev) kind = '개정';
+    }
+    const i = target.paras[target.paras.length - 1];
+    const prev = targets.get(i);
+    if (!prev || (prev === '개정' && kind === '신설' && target === c.rev)) targets.set(i, kind);
+  }
+
+  for (const [i, kind] of targets) {
+    const t = paras[i].text;
+    if (hasTagForDate(t, date)) continue;
+    const merged = mergeTrailingTag(t, kind, date);
+    if (merged && merged.already) continue;
+    if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
+      log.push(`${short(t)}: ${merged.to.trim()}`);
+      continue;
+    }
+    const s = `${/\s$/.test(t) ? '' : ' '}${tag(kind, date, { style: o.tagStyle })}`;
+    addRun(i, s); log.push(`${short(t)}: ${s.trim()}`);
+  }
+
+  // 문단 넣기(뒤에서부터 넣어야 앞 번호가 안 바뀌지만, 문단 객체로 넣으므로 순서만 맞춘다)
+  const lastInserted = new Map();
+  for (const a of after.sort((x, y) => x.afterIdx - y.afterIdx)) {
+    if (paras.slice(a.fromIdx ?? a.afterIdx + 1, a.afterIdx + 3).some((p) => p.text.trim() === a.text.trim())) continue;
+    const base = paras[a.afterIdx];
+    const anchorP = lastInserted.get(a.afterIdx) || base.p;
+    const n = insertParaAfter(doc.sectionRoot(base.section), anchorP, a.text, tagCharPr(base.p));
+    lastInserted.set(a.afterIdx, n);
+    log.push(a.note);
+  }
+
+  if (o.addHistory && rule.history.length && !rule.history.some((h) => hasTagForDate(h.text, date))) {
+    const h = rule.history[rule.history.length - 1];
+    const line = historyLine(h.text, date);
+    insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line);
+    log.unshift(`연혁: ${line.trim()}`);
+  }
+  return log;
+
+  function tagCharPr(p) { return o.tagColor ? doc.charPr(lastCharPr(p), { color: o.tagColor }) : lastCharPr(p); }
+  function addRun(i, s) { appendText(paras[i].p, s, tagCharPr(paras[i].p)); }
+  function restoreAnchor(c) {
+    // 같은 부모 아래 바로 앞 형제(개정안 기준)의 마지막 문단 뒤
+    const parent = c.parentRev;
+    const sibs = parent ? parent.children : rule.articles;
+    const before = sibs.filter((s) => keyCompare(s.key, c.cur.key) < 0);
+    if (before.length) return lastPara(before[before.length - 1]);
+    if (parent) return parent.paras[parent.paras.length - 1];
+    return null;
+  }
+}
+
+const short = (t) => (stripTags(t).trim().slice(0, 18) + (t.length > 18 ? '…' : ''));
+
+/** 기존 연혁 줄 모양을 따라 새 줄을 만든다: "개정 2020. 7. 24" → "개정 2025. 12. 11" */
+function historyLine(sample, date) {
+  const m = /(\d{4})(\s*[.\-/]\s*)(\d{1,2})(\s*[.\-/]\s*)(\d{1,2})(\s*\.?)/.exec(sample);
+  const d = fmtDate(date).match(/\d+/g);
+  let out = sample;
+  if (m) {
+    const pad = (n, s) => (s.length === 2 && s[0] === '0' ? String(n).padStart(2, '0') : String(n));
+    out = sample.replace(m[0], `${d[0]}${m[2]}${pad(d[1], m[3])}${m[4]}${pad(d[2], m[5])}${m[6]}`);
+  }
+  return out.replace(/(제|전부\s*개|일부\s*개|전문\s*개|부분\s*개|전면\s*개)(\s*)정/, '개$2정').replace(/^(\s*[ㆍ·(\[]?\s*)(폐\s*지|시\s*행)/, '$1개정');
+}
+
+// ---------------------------------------------------------------- 글자 단위 비교(신구대비표용)
+function charDiff(a, b) {
+  const x = [...a]; const y = [...b];
+  const n = x.length; const m = y.length;
+  if (n * m > 4e6) return [{ op: '-', text: a }, { op: '+', text: b }];
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  }
+  const out = []; let i = 0; let j = 0;
+  const push = (op, t) => { const l = out[out.length - 1]; if (l && l.op === op) l.text += t; else out.push({ op, text: t }); };
+  while (i < n && j < m) {
+    if (x[i] === y[j]) { push('=', x[i]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) { push('-', x[i]); i++; } else { push('+', y[j]); j++; }
+  }
+  while (i < n) push('-', x[i++]);
+  while (j < m) push('+', y[j++]);
+  return cleanup(out);
+}
+
+// 바뀐 곳 사이에 낀 1글자짜리 같은 부분(공백 제외)은 바뀐 것으로 합쳐 읽기 쉽게 한다
+function cleanup(d) {
+  const out = [];
+  for (let k = 0; k < d.length; k++) {
+    const s = d[k];
+    if (s.op === '=' && [...s.text].length === 1 && /\S/.test(s.text) && k > 0 && k < d.length - 1 && d[k - 1].op !== '=' && d[k + 1].op !== '=') {
+      out.push({ op: '-', text: s.text }, { op: '+', text: s.text });
+    } else out.push({ ...s });
+  }
+  const merged = [];
+  // 같은 종류끼리 다시 모으되 '-'를 '+'보다 앞에 둔다
+  let buf = null;
+  for (const s of out) {
+    if (s.op === '=') { if (buf) { merged.push(...buf); buf = null; } merged.push(s); continue; }
+    if (!buf) buf = [{ op: '-', text: '' }, { op: '+', text: '' }];
+    buf[s.op === '-' ? 0 : 1].text += s.text;
+  }
+  if (buf) merged.push(...buf);
+  return merged.filter((s) => s.text);
+}
+
+const hyphen = (s) => s.replace(/[^\s.,·ㆍ:;!?()「」“”"'‘’<>\[\]]/g, '－');
+
+// ---------------------------------------------------------------- 2. 신구조문대비표
+/**
+ * 반환: {rows:[{left:[para], right:[para]}]} para = {runs:[{text, style}]}
+ */
+function comparisonRows(cur, rev, changes, options) {
+  const o = { ...DEFAULT_OPTIONS, ...options };
+  const changed = new Map(); // node -> [change]
+  const touch = new Set();
+  for (const c of changes) {
+    for (const n of [c.cur, c.rev]) {
+      if (!n) continue;
+      if (!changed.has(n)) changed.set(n, []);
+      changed.get(n).push(c);
+      for (let x = n; x; x = x.parent) touch.add(x);
+    }
+  }
+  const joKeys = [...new Set(changes.map((c) => top(c.cur || c.rev).key))].sort(keyCompare);
+  const curJo = new Map(cur.articles.map((a) => [a.key, a]));
+  const revJo = new Map(rev.articles.map((a) => [a.key, a]));
+  const rows = [];
+  for (const k of joKeys) {
+    const a = curJo.get(k); const b = revJo.get(k);
+    const left = []; const right = [];
+    walkPair(a, b, left, right);
+    rows.push({ left: joinLines(left), right: joinLines(right) });
+  }
+  return rows;
+
+  function walkPair(a, b, left, right) {
+    const ca = a && changed.get(a) || [];
+    const cb = b && changed.get(b) || [];
+    const kinds = new Set([...ca, ...cb].filter((c) => c.cur === a && c.rev === b || (c.cur === a && !c.rev) || (!c.cur && c.rev === b) || (c.cur === a && c.rev === b)).map((c) => c.kind));
+    if (!a || (a.deleted && b && !b.deleted)) { // 신설
+      left.push(P([{ text: `${INDENT[b.level]}${b.level === 'jo' ? '<본조신설>' : '<신  설>'}` }]));
+      for (const l of fullLines(b)) right.push(P([{ text: INDENT[l.level] }, { text: l.text, style: 'u' }]));
+      return;
+    }
+    if (!b || (b.deleted && !a.deleted)) { // 삭제
+      for (const l of fullLines(a)) left.push(P([{ text: INDENT[l.level] }, { text: l.text, style: 'u' }]));
+      right.push(P([{ text: `${INDENT[a.level]}<삭  제>` }]));
+      return;
+    }
+    const head = (n, side) => {
+      if (n.level !== 'jo') return [{ text: INDENT[n.level] + n.label }];
+      if (n.title === null) return [{ text: n.label }];
+      if (!kinds.has('제목개정')) return [{ text: `${n.label}(${n.title})` }];
+      const d = charDiff(norm(a.title), norm(b.title));
+      return [{ text: `${n.label}(` }, ...side(d), { text: ')' }];
+    };
+    const leftSide = (d) => d.filter((s) => s.op !== '+').map((s) => ({ text: s.text, style: s.op === '-' ? 'u' : undefined }));
+    const rightSide = (d) => d.filter((s) => s.op !== '-').map((s) => ({ text: s.op === '=' && o.makeHyphen ? hyphen(s.text) : s.text, style: s.op === '+' ? 'u' : undefined }));
+    const rightTitle = (d) => d.filter((s) => s.op !== '-').map((s) => ({ text: s.text, style: s.op === '+' ? 'u' : undefined }));
+
+    if (kinds.has('개정')) {
+      const d = charDiff(cmpText(a), cmpText(b));
+      left.push(P([...head(a, leftSide), { text: ' ' }, ...leftSide(d)]));
+      right.push(P([...head(b, rightTitle), { text: ' ' }, ...rightSide(d)]));
+    } else if (touch.has(a) || touch.has(b)) {
+      const hasOwn = cmpText(a) !== '';
+      left.push(P([...head(a, leftSide), { text: hasOwn ? ' (생 략)' : '' }]));
+      right.push(P([...head(b, rightTitle), { text: hasOwn ? ' (현행과 같음)' : '' }]));
+      // 조 줄에 첫 항이 붙어 있으면(제3조(적용범위) ① …) 다음 줄과 합친다
+      if (!hasOwn && a.level === 'jo' && b.children[0] && b.children[0].paras[0] === b.paras[0]) { left[left.length - 1].joinNext = true; right[right.length - 1].joinNext = true; }
+    }
+    // 자식
+    const am = new Map(a.children.map((x) => [x.key, x]));
+    const bm = new Map(b.children.map((x) => [x.key, x]));
+    const keys = [...new Set([...am.keys(), ...bm.keys()])].sort(keyCompare);
+    let same = [];
+    const flush = () => {
+      if (!same.length) return;
+      const lv = same[0].level;
+      const lab = same.length === 1 ? same[0].label : `${same[0].label} ～ ${same[same.length - 1].label}`;
+      left.push(P([{ text: `${INDENT[lv]}${lab} (생 략)` }]));
+      right.push(P([{ text: `${INDENT[lv]}${lab} (현행과 같음)` }]));
+      same = [];
+    };
+    for (const k of keys) {
+      const x = am.get(k); const y = bm.get(k);
+      if (x && y && !touch.has(x) && !touch.has(y)) { if (!x.deleted) same.push(x); continue; }
+      if (x && !y && x.deleted) continue;
+      flush();
+      walkPair(x, y, left, right);
+    }
+    flush();
+  }
+}
+
+function joinLines(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (p.joinNext && list[i + 1]) {
+      const nx = list[++i];
+      out.push(P([...p.runs, { text: ' ' }, ...nx.runs.map((r, k) => (k === 0 ? { ...r, text: r.text.replace(/^\s+/, '') } : r))]));
+    } else out.push(p);
+  }
+  return out;
+}
+
+const P = (runs) => ({ runs: runs.filter((r) => r.text !== '') });
+const top = (n) => { let x = n; while (x.parent) x = x.parent; return x; };
+
+function comparisonBlocks(title, rows) {
+  return [
+    { type: 'p', runs: [{ text: '신 ․ 구조문 대비표' }], align: 'CENTER', size: 1600, bold: true },
+    { type: 'p', runs: [{ text: `[${title}]` }] },
+    {
+      type: 'table', widths: [44, 44, 12], header: 1,
+      rows: [
+        [{ runs: [{ text: '현   행' }], align: 'CENTER', valign: 'CENTER' }, { runs: [{ text: '개 정 안' }], align: 'CENTER', valign: 'CENTER' }, { runs: [{ text: '비 고' }], align: 'CENTER', valign: 'CENTER' }],
+        ...rows.map((r) => [{ paras: r.left }, { paras: r.right }, { paras: [{ runs: [] }] }]),
+      ],
+    },
+  ];
+}
+
+// ---------------------------------------------------------------- 3. 개정문
+/** 반환: [{text, kind:'head'|'title'|'intro'|'line'|'body'|'addenda'}] */
+function amendmentLines(cur, rev, changes, paras, revParas, options) {
+  const o = { ...DEFAULT_OPTIONS, ...options };
+  const out = [];
+  const title = rev.title || cur.title;
+  out.push({ kind: 'head', text: `${o.docKind}  제        호` });
+  out.push({ kind: 'title', text: `${title} 일부개정규정안` });
+  out.push({ kind: 'intro', text: `${title} 일부를 다음과 같이 개정한다.` });
+  for (const c of changes) {
+    const loc = c.loc;
+    if (c.kind === '삭제') { out.push({ kind: 'line', text: `${loc}${eulReul(loc)} 삭제한다.` }); continue; }
+    if (c.kind === '신설' || c.kind === '본조신설') {
+      out.push({ kind: 'line', text: `${loc}${eulReul(loc)} 다음과 같이 신설한다.` });
+      for (const l of fullLines(c.rev)) out.push({ kind: 'body', text: INDENT[l.level] + l.text });
+      continue;
+    }
+    if (c.kind === '제목개정') {
+      out.push({ kind: 'line', text: `${c.rev.label}의 제목 ${clauses(hunks(c.diff), norm(c.cur.title), true)}` });
+      continue;
+    }
+    // 개정
+    const n = c.rev;
+    const part = n.children.length ? (n.children[0].level === 'mok' ? ' 각 목 외의 부분' : n.children[0].level === 'ho' ? ' 각 호 외의 부분' : '') : '';
+    const hs = hunks(c.diff);
+    const oldT = cmpText(c.cur); const newT = cmpText(n);
+    const changedLen = hs.reduce((s, h) => s + h.before.length + h.after.length, 0);
+    if (hs.length > 3 || changedLen > Math.max(oldT.length, newT.length) * 0.6) {
+      const where = `${loc}${part}`;
+      out.push({ kind: 'line', text: `${where}${eulReul(where)} 다음과 같이 한다.` });
+      out.push({ kind: 'body', text: `${INDENT[n.level]}${n.level === 'jo' ? `${n.label}${n.title !== null ? `(${n.title})` : ''}` : n.label} ${newT}` });
+    } else {
+      out.push({ kind: 'line', text: `${loc}${part} 중 ${clauses(hs, oldT, false)}` });
+    }
+  }
+  // 부칙: 개정안에 새로 생긴 부칙을 쓰고, 없으면 시행일 문장을 만든다
+  out.push({ kind: 'addenda-title', text: '부      칙' });
+  const curTitles = new Set(cur.addenda.map((a) => norm(paras[a.paras[0]].text)));
+  const fresh = rev.addenda.filter((a) => !curTitles.has(norm(revParas[a.paras[0]].text)));
+  if (fresh.length) {
+    for (const i of fresh[fresh.length - 1].paras.slice(1)) out.push({ kind: 'addenda', text: stripTags(revParas[i].text).trim() });
+  } else {
+    out.push({ kind: 'addenda', text: `이 ${o.docKind}${o.docKind.endsWith('칙') ? '은' : '은'} ${o.enforceDate ? `${fmtKoreanDate(o.enforceDate)}부터` : '공포한 날부터'} 시행한다.` });
+  }
+  return out;
+}
+
+/** “A”를 “B”로 하고, “C”를 삭제한다. */
+function clauses(hs, oldText, isTitle) {
+  const parts = hs.map((h) => {
+    let A = h.before; let B = h.after;
+    if (!A) { // 끼워 넣기: 앞 낱말을 붙여서 바꾼다
+      const prev = (h.prev || '').trim();
+      if (prev) { A = prev; B = `${prev} ${h.after}`; } else { const nx = (h.next || '').trim(); A = nx; B = `${h.after} ${nx}`; }
+    }
+    const many = countOf(oldText, A) > 1;
+    return { A, B, del: !h.after, many };
+  });
+  return parts.map((p, i) => {
+    const last = i === parts.length - 1;
+    const each = p.many ? '각각 ' : '';
+    if (p.del) return `${q(p.A)}${eulReul(p.A)} ${each}삭제${last ? '한다.' : '하고,'}`;
+    return `${q(p.A)}${eulReul(p.A)} ${each}${q(p.B)}${ro(p.B)} ${last ? '한다.' : '하고,'}`;
+  }).join(' ');
+}
+const countOf = (s, w) => (w ? s.split(w).length - 1 : 0);
+
+function amendmentBlocks(lines) {
+  return lines.map((l) => {
+    if (l.kind === 'title') return { type: 'p', runs: [{ text: l.text }], align: 'CENTER', size: 1400, bold: true };
+    if (l.kind === 'addenda-title') return { type: 'p', runs: [{ text: l.text }], align: 'CENTER', bold: true };
+    if (l.kind === 'head') return { type: 'p', runs: [{ text: l.text }] };
+    return { type: 'p', runs: [{ text: l.text }] };
+  });
+}
+
+// ---------------------------------------------------------------- 4. 개정이유(의결안)
+function summarize(changes) {
+  const byJo = new Map();
+  for (const c of changes) {
+    const j = top(c.rev || c.cur);
+    const t = j.title ?? (c.cur ? top(c.cur).title : null);
+    if (!byJo.has(j.key)) byJo.set(j.key, { jo: { ...j, title: t }, kinds: new Set() });
+    byJo.get(j.key).kinds.add(c.kind === '본조신설' ? '신설' : c.kind === '제목개정' ? '제목 개정' : c.kind);
+  }
+  const G = '가나다라마바사아자차카타파하';
+  return [...byJo.values()].sort((x, y) => keyCompare(x.jo.key, y.jo.key)).map((v, i) => {
+    const t = v.jo.title ? `(${v.jo.title})` : '';
+    return `${G[i % G.length]}. ${v.jo.label}${t}: ${[...v.kinds].join(', ')}`;
+  });
+}
+
+function reasonBlocks({ title, revisionDate, reason, mainPoints, references }) {
+  const date = revisionDate ? fmtKoreanDate(revisionDate) : '     년    월    일';
+  return [
+    { type: 'p', runs: [{ text: `${title} 일부개정(안)` }], align: 'CENTER', size: 1600, bold: true },
+    {
+      type: 'table', widths: [30, 70], rows: [
+        [{ runs: [{ text: '의안번호' }], align: 'CENTER' }, { runs: [{ text: '제      호' }] }],
+        [{ runs: [{ text: '제 출 자' }], align: 'CENTER' }, { runs: [{ text: '위 원 장' }] }],
+        [{ runs: [{ text: '제출년월일' }], align: 'CENTER' }, { runs: [{ text: date }] }],
+      ],
+    },
+    { type: 'p', runs: [{ text: '' }] },
+    { type: 'p', runs: [{ text: '1. 의결주문' }], bold: true },
+    { type: 'p', runs: [{ text: ` ${title} 일부개정(안)을 원안대로 심의·의결한다.` }] },
+    { type: 'p', runs: [{ text: '2. 제안이유' }], bold: true },
+    ...(reason || '○ ').split('\n').map((l) => ({ type: 'p', runs: [{ text: ` ${l}` }] })),
+    { type: 'p', runs: [{ text: '3. 주요내용' }], bold: true },
+    ...mainPoints.map((l) => ({ type: 'p', runs: [{ text: ` ${l}` }] })),
+    { type: 'p', runs: [{ text: '4. 참고사항' }], bold: true },
+    ...(references || [' 가. 신․구조문 대비표 : 별첨1', ' 나. 관련규정 : 별첨2']).map((l) => ({ type: 'p', runs: [{ text: l }] })),
+  ];
+}
+
+
+
+return { location, paraText, tokenize, wordDiff, DEFAULT_OPTIONS, eulReul, ro, applyTags, historyLine, charDiff, comparisonRows, comparisonBlocks, amendmentLines, amendmentBlocks, summarize, reasonBlocks };
+})();
+
+__m["src/pipeline.js"] = (() => {
+// 파일 두 개(현행·개정안 HWPX) → 분석 → 산출물 네 개(HWPX)
+const { HwpxDoc, buildDocument } = __m["src/hwpx.js"];
+const { writeZip } = __m["src/zip.js"];
+const { parseRule } = __m["src/rule.js"];
+const { compareRules } = __m["src/compare.js"];
+const O = __m["src/outputs.js"];
+
+/** 두 파일을 읽어 비교한다. 문서 객체는 산출물을 만들 때 다시 연다(원본 바이트를 건드리지 않음). */
+async function analyze(curBytes, revBytes) {
+  const side = async (bytes) => {
+    const doc = await HwpxDoc.open(bytes);
+    const paras = doc.paragraphs();
+    return { bytes, paras, rule: parseRule(paras) };
+  };
+  const cur = await side(curBytes);
+  const rev = await side(revBytes);
+  const result = compareRules(cur.rule, rev.rule);
+  const warnings = [...result.warnings];
+  if (!rev.rule.articles.length) warnings.unshift('개정안에서 조문(제1조 …)을 찾지 못했습니다. 파일을 확인하세요.');
+  if (!cur.rule.articles.length) warnings.unshift('현행 규정에서 조문(제1조 …)을 찾지 못했습니다. 파일을 확인하세요.');
+  if (cur.rule.title && rev.rule.title && cur.rule.title !== rev.rule.title) warnings.push(`규정 제목이 다릅니다: 현행 "${cur.rule.title}", 개정안 "${rev.rule.title}". 다른 규정의 파일이 아닌지 확인하세요.`);
+  return { cur, rev, changes: result.changes, warnings, terms: result.terms };
+}
+
+const OUTPUT_KINDS = [
+  { id: 'tagged', name: '규정원본', label: '개정원문(태그 포함)' },
+  { id: 'compare', name: '신구대비표', label: '신·구조문 대비표' },
+  { id: 'amend', name: '일부개정', label: '개정문' },
+  { id: 'reason', name: '개정이유', label: '개정이유(의결안)' },
+];
+
+function baseName(title, date) {
+  const d = String(date || '').replace(/\D/g, '').slice(0, 8);
+  const safe = (title || '규정').replace(/[\\/:*?"<>|]/g, '').trim();
+  return `${safe}(${d})`;
+}
+
+/** 산출물 만들기. 반환: [{id, name(파일명), bytes, log?}] */
+async function produce(state, options, { reason = '', mainPoints = null, only = null } = {}) {
+  const { cur, rev, changes } = state;
+  const title = rev.rule.title || cur.rule.title;
+  const base = baseName(title, options.revisionDate);
+  const want = (id) => !only || only.includes(id);
+  const out = [];
+  if (want('tagged')) {
+    const doc = await HwpxDoc.open(rev.bytes);
+    const paras = doc.paragraphs();
+    const log = O.applyTags(doc, paras, parseRule(paras), changes, options);
+    out.push({ id: 'tagged', name: `${base}_규정원본.hwpx`, bytes: await doc.save(), log });
+  }
+  if (want('compare')) {
+    const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);
+    out.push({ id: 'compare', name: `${base}_신구대비표.hwpx`, bytes: await buildDocument(O.comparisonBlocks(title, rows), { landscape: true }).save() });
+  }
+  if (want('amend')) {
+    const lines = O.amendmentLines(cur.rule, rev.rule, changes, cur.paras, rev.paras, options);
+    out.push({ id: 'amend', name: `${base}_일부개정.hwpx`, bytes: await buildDocument(O.amendmentBlocks(lines)).save() });
+  }
+  if (want('reason')) {
+    const blocks = O.reasonBlocks({ title, revisionDate: options.revisionDate, reason, mainPoints: mainPoints || O.summarize(changes) });
+    out.push({ id: 'reason', name: `${base}_개정이유.hwpx`, bytes: await buildDocument(blocks).save() });
+  }
+  return out;
+}
+
+async function bundle(files) {
+  return writeZip(files.map((f) => ({ name: f.name, data: f.bytes })));
+}
+
+return { analyze, OUTPUT_KINDS, baseName, produce, bundle };
+})();
+
+__m["app/main.js"] = (() => {
+// 화면 동작. 계산은 모두 src/ 모듈이 한다.
+const { analyze, produce, bundle, baseName, OUTPUT_KINDS } = __m["src/pipeline.js"];
+const { HwpBinaryError } = __m["src/hwpx.js"];
+const { searchRule } = __m["src/compare.js"];
+const { fullLines, cmpText } = __m["src/rule.js"];
+const { norm } = __m["src/tags.js"];
+const O = __m["src/outputs.js"];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const files = { cur: null, rev: null };
+let state = null;
+let mainPointsTouched = false;
+
+// ---------------------------------------------------------------- 설정(브라우저에 기억)
+const SETTINGS = ['revisionDate', 'enforceDate', 'docKind', 'tagStyle', 'hangBase', 'makeHyphen', 'tagBlue', 'addHistory'];
+const KEY = 'rule-revision-settings';
+function loadSettings() {
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const def = { revisionDate: today, enforceDate: '', docKind: '규정', tagStyle: '0', hangBase: true, makeHyphen: true, tagBlue: false, addHistory: true };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* 처음 */ }
+  const s = { ...def, ...saved };
+  for (const k of SETTINGS) { const e = $(k); if (e.type === 'checkbox') e.checked = !!s[k]; else e.value = s[k]; }
+}
+function readSettings() {
+  const s = {};
+  for (const k of SETTINGS) { const e = $(k); s[k] = e.type === 'checkbox' ? e.checked : e.value; }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 못 해도 동작 */ }
+  return {
+    revisionDate: s.revisionDate || null,
+    enforceDate: s.enforceDate || null,
+    docKind: s.docKind,
+    tagStyle: Number(s.tagStyle),
+    hangBase: s.hangBase,
+    makeHyphen: s.makeHyphen,
+    tagColor: s.tagBlue ? '#0000FF' : null,
+    addHistory: s.addHistory,
+  };
+}
+
+// ---------------------------------------------------------------- 파일 넣기
+function setupDrop(id, which) {
+  const box = $(id); const input = box.querySelector('input');
+  const take = async (f) => {
+    if (!f) return;
+    box.classList.remove('ok', 'bad');
+    box.querySelector('.file').textContent = f.name;
+    if (/\.hwp$/i.test(f.name)) return fail(box, which, 'HWP 파일입니다. 한글에서 HWPX(한글 표준 문서)로 저장해서 넣어 주세요.');
+    files[which] = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+    box.classList.add('ok');
+    run();
+  };
+  input.addEventListener('change', () => take(input.files[0]));
+  box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('over'); });
+  box.addEventListener('dragleave', () => box.classList.remove('over'));
+  box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('over'); take(e.dataTransfer.files[0]); });
+}
+function fail(box, which, msg) {
+  files[which] = null;
+  box.classList.add('bad');
+  box.querySelector('.file').textContent = msg;
+  $('results').hidden = true;
+}
+
+async function run() {
+  if (!files.cur || !files.rev) return;
+  try {
+    state = await analyze(files.cur.bytes, files.rev.bytes);
+  } catch (e) {
+    toast(e instanceof HwpBinaryError ? e.message : `파일을 읽지 못했습니다: ${e.message}`);
+    $('results').hidden = true;
+    return;
+  }
+  mainPointsTouched = false;
+  render();
+}
+
+// ---------------------------------------------------------------- 화면 그리기
+function render() {
+  const opt = readSettings();
+  const { changes } = state;
+  $('results').hidden = false;
+
+  const count = {};
+  for (const c of changes) count[c.kind] = (count[c.kind] || 0) + 1;
+  $('summary').innerHTML = changes.length
+    ? `<span class="pill">${esc(state.rev.rule.title || '(제목 없음)')}</span>` + Object.entries(count).map(([k, n]) => `<span class="pill ${k}">${k} ${n}</span>`).join('')
+    : '<span class="pill">바뀐 곳이 없습니다. 개정안 파일을 확인하세요.</span>';
+
+  $('pane-changes').innerHTML = changes.map(changeCard).join('') || '<p class="empty">바뀐 곳이 없습니다.</p>';
+
+  const nCheck = state.warnings.length + state.terms.length;
+  $('checkBadge').hidden = !nCheck; $('checkBadge').textContent = nCheck;
+  $('warnings').innerHTML = state.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  $('terms').innerHTML = state.terms.length ? state.terms.map((t) => `<div class="term">
+      <b>“${esc(t.from)}” → “${esc(t.to)}”</b> <span class="hint">(${esc(t.where.join(', '))}에서 바꿈)</span>
+      <div>개정안에 “${esc(t.from)}”이(가) 남아 있는 곳:</div>
+      <ul>${t.remaining.map((r) => `<li><b>${esc(r.loc)}</b> ${hl(r.text, t.from)}</li>`).join('')}</ul></div>`).join('')
+    : '<p class="empty">찾은 누락이 없습니다.</p>';
+
+  const rows = O.comparisonRows(state.cur.rule, state.rev.rule, changes, opt);
+  const cell = (ps) => ps.map((p) => p.runs.map((r) => (r.style === 'u' ? `<u>${esc(r.text)}</u>` : esc(r.text))).join('')).join('\n');
+  $('pane-compare').innerHTML = `<p class="c" style="text-align:center;font-weight:bold">신 ․ 구조문 대비표</p><p>[${esc(state.rev.rule.title)}]</p>
+    <table class="cmp"><colgroup><col style="width:44%"><col style="width:44%"><col></colgroup>
+    <tr><th>현   행</th><th>개 정 안</th><th>비 고</th></tr>
+    ${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td><td></td></tr>`).join('')}</table>`;
+
+  const lines = O.amendmentLines(state.cur.rule, state.rev.rule, changes, state.cur.paras, state.rev.paras, opt);
+  $('pane-amend').innerHTML = `<div class="doc">${lines.map((l) => (l.kind === 'title' || l.kind === 'addenda-title' ? `<div class="c">${esc(l.text)}</div>` : `<div>${esc(l.text)}</div>`)).join('')}</div>`;
+
+  if (!mainPointsTouched) $('mainPoints').value = O.summarize(changes).join('\n');
+
+  const base = baseName(state.rev.rule.title || state.cur.rule.title, opt.revisionDate);
+  $('downloads').innerHTML = `<button class="btn primary" id="dl-all">모두 내려받기 (ZIP)</button>`
+    + OUTPUT_KINDS.map((k) => `<button class="btn" data-dl="${k.id}" title="${esc(`${base}_${k.name}.hwpx`)}">${k.label}</button>`).join('');
+  $('dl-all').onclick = () => download(null);
+  for (const b of document.querySelectorAll('[data-dl]')) b.onclick = () => download([b.dataset.dl]);
+  $('log').textContent = '';
+}
+
+function changeCard(c) {
+  let left = ''; let right = '';
+  const lines = (n) => fullLines(n).map((l) => esc(l.text)).join('\n');
+  if (c.kind === '삭제') { left = `<del>${lines(c.cur)}</del>`; right = c.rev ? esc(norm(c.rev.text) || '삭제') : '<span class="empty">(통째로 빠짐 → 번호를 남기고 삭제 표시)</span>'; }
+  else if (c.kind === '신설' || c.kind === '본조신설') { left = c.cur ? esc(norm(c.cur.text)) : '<span class="empty">(없음)</span>'; right = `<ins>${lines(c.rev)}</ins>`; }
+  else {
+    const a = c.kind === '제목개정' ? norm(c.cur.title || '') : cmpText(c.cur);
+    const b = c.kind === '제목개정' ? norm(c.rev.title || '') : cmpText(c.rev);
+    const d = O.charDiff(a, b);
+    left = d.filter((s) => s.op !== '+').map((s) => (s.op === '-' ? `<del>${esc(s.text)}</del>` : esc(s.text))).join('');
+    right = d.filter((s) => s.op !== '-').map((s) => (s.op === '+' ? `<ins>${esc(s.text)}</ins>` : esc(s.text))).join('');
+    if (c.kind === '제목개정') { left = `(${left})`; right = `(${right})`; }
+  }
+  return `<div class="change"><div class="head"><span class="pill ${c.kind}">${c.kind}</span><span class="loc">${esc(c.loc)}</span></div>
+    <div class="body"><div><span class="lab">현행</span>${left}</div><div><span class="lab">개정안</span>${right}</div></div></div>`;
+}
+
+function hl(text, word) {
+  return esc(text).split(esc(word)).join(`<mark>${esc(word)}</mark>`);
+}
+
+function search() {
+  const w = $('q').value.trim();
+  if (!state || !w) { $('qres').innerHTML = ''; return; }
+  const part = (rule, name) => {
+    const r = searchRule(rule, w);
+    return `<h4>${name} (${r.length}곳)</h4>` + (r.length ? `<ul>${r.map((x) => `<li><b>${esc(x.loc)}</b> ${hl(x.text, w)}</li>`).join('')}</ul>` : '<p class="empty">없음</p>');
+  };
+  $('qres').innerHTML = part(state.rev.rule, '개정안') + part(state.cur.rule, '현행');
+}
+
+// ---------------------------------------------------------------- 내려받기
+async function download(only) {
+  const opt = readSettings();
+  if (!opt.revisionDate) { toast('개정일을 넣어 주세요.'); $('revisionDate').focus(); return; }
+  const mainPoints = $('mainPoints').value.split('\n').filter((l) => l.trim());
+  const out = await produce(state, opt, { reason: $('reason').value, mainPoints, only });
+  const tagged = out.find((f) => f.id === 'tagged');
+  $('log').textContent = tagged ? `개정원문에 넣은 것: ${tagged.log.length ? tagged.log.join(' · ') : '없음(이미 같은 날짜 태그가 있음)'}` : '';
+  if (out.length === 1) save(out[0].name, out[0].bytes);
+  else save(`${baseName(state.rev.rule.title, opt.revisionDate)}_개정산출물.zip`, await bundle(out));
+}
+
+function save(name, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: name.endsWith('.zip') ? 'application/zip' : 'application/hwp+zip' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast(`${name} 저장`);
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3500);
+}
+
+// ---------------------------------------------------------------- 시작
+loadSettings();
+setupDrop('drop-cur', 'cur');
+setupDrop('drop-rev', 'rev');
+for (const k of SETTINGS) $(k).addEventListener('change', () => { readSettings(); if (state) render(); });
+for (const b of document.querySelectorAll('#tabs button')) {
+  b.addEventListener('click', () => {
+    for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b);
+    for (const p of document.querySelectorAll('.pane')) p.classList.toggle('on', p.id === `pane-${b.dataset.pane}`);
+  });
+}
+$('mainPoints').addEventListener('input', () => { mainPointsTouched = true; });
+$('qbtn').addEventListener('click', search);
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+
+return {  };
+})();
+</script>
+</body>
+</html>

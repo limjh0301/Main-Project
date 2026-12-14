@@ -1,0 +1,11 @@
+{
+  "name": "rule-revision",
+  "private": true,
+  "type": "module",
+  "description": "규정 개정 도우미: 현행·개정안 HWPX로 개정원문·신구대비표·개정문·개정이유 만들기",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node scripts/build.mjs"
+  },
+  "license": "UNLICENSED"
+}
