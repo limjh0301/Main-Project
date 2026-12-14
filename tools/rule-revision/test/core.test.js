@@ -182,3 +182,13 @@ test('pipeline: 파일 두 개 → 산출물 네 개', async () => {
   const z = await readZip(await bundle(files));
   assert.equal(z.length, 4);
 });
+
+test('개정문: 짧은 글의 한 낱말 바꿈은 “… 중”으로', async () => {
+  const cur = ['규정', '제1조(목적) ① 다음과 같다.', '1. 연구원의 직원'];
+  const rev = ['규정', '제1조(목적) ① 다음과 같다.', '1. 연구원의 임직원'];
+  const a = await makeDoc(cur); const b = await makeDoc(rev);
+  const pa = a.paragraphs(); const pb = b.paragraphs();
+  const ra = parseRule(pa); const rb = parseRule(pb);
+  const lines = O.amendmentLines(ra, rb, compareRules(ra, rb).changes, pa, pb, opt).map((l) => l.text);
+  assert.ok(lines.includes('제1조제1항제1호 중 “직원”을 “임직원”으로 한다.'), lines.join('\n'));
+});

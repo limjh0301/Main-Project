@@ -325,8 +325,9 @@ export function amendmentLines(cur, rev, changes, paras, revParas, options) {
     const part = n.children.length ? (n.children[0].level === 'mok' ? ' 각 목 외의 부분' : n.children[0].level === 'ho' ? ' 각 호 외의 부분' : '') : '';
     const hs = hunks(c.diff);
     const oldT = cmpText(c.cur); const newT = cmpText(n);
-    const changedLen = hs.reduce((s, h) => s + h.before.length + h.after.length, 0);
-    if (hs.length > 3 || changedLen > Math.max(oldT.length, newT.length) * 0.6) {
+    // 현행 글의 대부분을 갈아엎은 경우에만 전체를 다시 쓴다("직원"→"임직원" 같은 한 낱말은 "… 중"으로)
+    const oldChanged = hs.reduce((s, h) => s + h.before.length, 0);
+    if (hs.length > 3 || !oldT || oldChanged > oldT.length * 0.6) {
       const where = `${loc}${part}`;
       out.push({ kind: 'line', text: `${where}${eulReul(where)} 다음과 같이 한다.` });
       out.push({ kind: 'body', text: `${INDENT[n.level]}${n.level === 'jo' ? `${n.label}${n.title !== null ? `(${n.title})` : ''}` : n.label} ${newT}` });

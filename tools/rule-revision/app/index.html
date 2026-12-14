@@ -4,300 +4,338 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>규정 개정 도우미</title>
-<!-- 화면 다듬기 기준: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 -->
 <style>
   :root {
-    /* 종이(warm light) 램프 */
-    --bg: #f7f4ee; --card: #fdfbf7; --raised: #efe9df; --paper: #ffffff;
-    --line: rgba(31, 27, 22, 0.09); --line-strong: rgba(31, 27, 22, 0.16);
-    --text: #1f1b16; --text-2: #5e554a; --muted: #7b7266;
-    /* 인주색 강조 하나 */
-    --accent: #b3361f; --accent-ink: #9a2d19; --accent-soft: rgba(179, 54, 31, 0.08);
-    --pos: #16794a; --neg: #c42b2b;
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --r-ctl: 8px; --r-card: 12px; --r-panel: 16px;
-    --sans: "Pretendard", "Pretendard Variable", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --blue: #1d64b4; --blue-dark: #15508f; --teal: #24a2c8; --green: #35b2a5;
+    --gray-head: #6f7d8c; --nav-bg: #e8ecf1; --line: #d9dde2; --line-dark: #8a929b; --th: #f4f5f7;
+    --text: #222; --text-2: #555; --muted: #888; --red: #d0342c; --ok: #1e8c5a;
+    --font: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
     --serif: "함초롬바탕", "HCR Batang", "바탕", "Batang", "AppleMyungjo", "Noto Serif KR", serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; }
-  body { font: 400 15px/1.6 var(--sans); color: var(--text); background: var(--bg); word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3, h4, p { margin: 0; }
+  body { font: 13px/1.6 var(--font); color: var(--text); background: #fff; word-break: keep-all; overflow-wrap: anywhere; }
+  h1, h2, h3, p { margin: 0; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-  /* 틀 */
-  .top { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--card); }
-  .top h1 { font-size: 17px; font-weight: 700; }
-  .top p { color: var(--muted); font-size: 13px; }
-  .shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100vh - 56px); max-width: 1600px; }
-  aside { border-right: 1px solid var(--line); padding: 24px; display: flex; flex-direction: column; gap: 32px; background: var(--card); }
-  main { padding: 24px 32px 64px; min-width: 0; }
-  .group { display: flex; flex-direction: column; gap: 12px; }
-  .group > h2 { font-size: 13px; font-weight: 600; color: var(--text-2); }
-  .meta { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  /* 머리 */
+  .top { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .brand .mark { width: 24px; height: 24px; border-radius: 3px; background: var(--blue); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .brand b { font-weight: 700; }
+  .brand .sep { color: #ccc; }
+  .util { display: flex; align-items: center; gap: 12px; color: var(--text-2); }
+  .util .note { color: var(--blue); }
+  .util .note::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 2px; }
+  .util a { cursor: pointer; } .util a:hover { color: var(--blue); }
+  .util .bar { color: #ccc; }
 
-  /* 파일 넣기 */
-  .drop { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-ctl); cursor: pointer; background: var(--paper);
-    transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
-  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
-  .drop.ok { border-style: solid; border-color: var(--line-strong); }
-  .drop.bad { border-color: var(--neg); }
+  .gnb { display: flex; background: var(--nav-bg); height: 42px; border-bottom: 1px solid #dfe3e8; }
+  .gnb button { width: 140px; border: 0; background: none; font-size: 14px; font-weight: 700; color: #333; cursor: pointer; }
+  .gnb button:hover { color: var(--blue); }
+  .gnb button.on { background: var(--blue); color: #fff; }
+
+  .wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 28px 16px 48px 0; max-width: 1680px; }
+
+  /* 왼쪽 메뉴 */
+  .lnb { display: flex; flex-direction: column; gap: 12px; }
+  .who { border: 1px solid var(--line); }
+  .who .h { background: var(--gray-head); color: #fff; padding: 8px 16px; font-weight: 700; font-size: 12px; }
+  .who .b { background: #f3f4f6; padding: 8px 12px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
+  .who .b b { color: var(--text); }
+  .who .b .num { color: var(--red); }
+  .menu { border: 1px solid var(--line); }
+  .menu .h { background: var(--teal); color: #fff; font-weight: 700; font-size: 14px; padding: 8px 16px; }
+  .menu button { display: flex; justify-content: space-between; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: #fff; padding: 7px 16px; font-weight: 700; color: #333; cursor: pointer; }
+  .menu .h + button { border-top: 0; }
+  .menu button:hover:not(:disabled) { color: var(--blue); background: #f7f9fb; }
+  .menu button.on { color: var(--blue); }
+  .menu button:disabled { color: #bbb; cursor: default; }
+  .menu button .cnt { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .menu button .cnt.warn { color: var(--red); }
+  .quick { display: flex; flex-direction: column; gap: 8px; }
+  .quick button { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border: 1px solid var(--line); background: #f3f4f6; cursor: pointer; text-align: left; color: #444; }
+  .quick button:hover:not(:disabled) { background: #eceef1; color: var(--blue); }
+  .quick button:disabled { color: #aaa; cursor: default; }
+  .quick .ic { width: 40px; height: 40px; border-radius: 50%; background: #dfe3e8; display: grid; place-items: center; flex: none; }
+  .quick .ic svg { width: 20px; height: 20px; fill: none; stroke: #4a5563; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .quick .go { margin-left: auto; color: #aaa; }
+
+  /* 본문 */
+  main { min-width: 0; }
+  .title { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .title h2 { font-size: 16px; font-weight: 700; }
+  .crumb { font-size: 12px; color: var(--text-2); }
+  .crumb b { color: var(--text); }
+  .sub { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+  .sub .cap { font-weight: 700; }
+  .ic-folder { display: inline-block; width: 14px; height: 10px; background: #8a9099; border-radius: 1px; margin-right: 6px; vertical-align: -1px; }
+  .sub .cap span { font-weight: 400; color: var(--text-2); }
+  .total { font-weight: 700; margin-top: 2px; }
+  .total em { font-style: normal; color: #e0712c; }
+  .total .rest { font-weight: 400; color: var(--text-2); margin-left: 8px; }
+
+  .btns { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+  .btn { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 2px; background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--blue-dark); }
+  .btn.teal { background: var(--green); } .btn.teal:hover { background: #2a968b; }
+  .btn.dark { background: #333; } .btn.dark:hover { background: #111; }
+  .btn.line { background: #fff; color: #333; border: 1px solid #bbb; font-weight: 400; }
+  .btn.line:hover { border-color: #888; }
+  .btn.sm { height: 22px; padding: 0 8px; font-weight: 400; }
+  .btn:disabled { background: #c8ccd2; color: #fff; border-color: #c8ccd2; cursor: default; }
+
+  /* 목록 표 */
+  table.list { width: 100%; border-collapse: collapse; border-top: 2px solid var(--line-dark); }
+  table.list th { background: var(--th); font-weight: 700; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.list td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.list .c { text-align: center; }
+  table.list td.n { text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  table.list tbody tr:hover td { background: #f7f9fc; }
+  table.list td.txt { white-space: pre-wrap; }
+  table.list tr.empty td { text-align: center; color: var(--muted); padding: 24px; background: none; }
+  table.list tr.cur td { background: #eef4fb; }
+  .k { font-weight: 700; }
+  .k.개정, .k.제목개정 { color: var(--blue); }
+  .k.신설, .k.본조신설 { color: var(--ok); }
+  .k.삭제 { color: var(--red); }
+  del { color: var(--red); }
+  ins { text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; color: var(--blue-dark); }
+  mark { background: #fff1a8; color: inherit; }
+  .muted { color: var(--muted); }
+
+  /* 입력 표 */
+  table.form { width: 100%; border-collapse: collapse; border-top: 2px solid var(--line-dark); }
+  table.form th { width: 160px; background: var(--th); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 700; vertical-align: top; }
+  table.form td { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  table.form th .req { color: var(--red); margin-left: 2px; }
+  input[type=date], input[type=text], select { height: 26px; padding: 0 6px; border: 1px solid #c3c8ce; border-radius: 0; background: #fff; }
+  textarea { width: 100%; min-height: 96px; padding: 6px 8px; border: 1px solid #c3c8ce; resize: vertical; line-height: 1.6; }
+  .hint { color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .checks { display: flex; flex-direction: column; gap: 4px; }
+  .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .drop { display: flex; align-items: center; gap: 12px; border: 1px dashed #b8bec6; padding: 8px 12px; cursor: pointer; background: #fafbfc; }
+  .drop:hover, .drop.over { border-color: var(--blue); background: #f1f6fc; }
+  .drop.ok { border-style: solid; background: #fff; }
+  .drop.bad { border-color: var(--red); }
   .drop input { display: none; }
-  .drop .i { margin-top: 3px; color: var(--muted); }
-  .drop.ok .i-up, .drop:not(.ok) .i-ok { display: none; }
-  .drop.ok .i-ok { color: var(--pos); }
-  .drop b { display: block; font-weight: 600; font-size: 14px; }
-  .drop .file { font-size: 13px; color: var(--muted); }
-  .drop.ok .file { color: var(--text-2); }
-  .drop.bad .file { color: var(--neg); }
+  .drop .btn { pointer-events: none; }
+  .drop .file { color: var(--muted); }
+  .drop.ok .file { color: var(--text); font-weight: 700; }
+  .drop.bad .file { color: var(--red); }
+  .box { border: 1px solid var(--line); background: #f8f9fa; padding: 12px 16px; color: var(--text-2); margin-top: 16px; line-height: 1.8; }
+  .box b { color: var(--text); }
 
-  /* 설정 */
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-2); }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .row2 > * { min-width: 0; }
-  input[type=date], input[type=text], select, textarea { height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--paper); font-size: 14px;
-    transition: border-color 150ms var(--ease); }
-  .field input, .field select { width: 100%; min-width: 0; }
-  input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 1px; }
-  input:hover, select:hover, textarea:hover { border-color: rgba(31, 27, 22, 0.28); }
-  textarea { height: auto; min-height: 96px; padding: 8px 12px; width: 100%; resize: vertical; line-height: 1.6; }
-  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text); cursor: pointer; }
-  .check input { margin: 4px 0 0; accent-color: var(--accent); }
-  .checks { display: flex; flex-direction: column; gap: 8px; }
-
-  /* 버튼 */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--paper); font-size: 14px; cursor: pointer;
-    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease); }
-  .btn:hover { background: var(--raised); }
-  .btn:active { transform: scale(0.98); }
-  .btn.primary { height: 44px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  .btn.primary:hover { background: var(--accent-ink); }
-  .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-  .btn.primary:disabled { opacity: 1; background: var(--raised); border-color: var(--line); color: var(--muted); }
-  .outputs { display: flex; flex-direction: column; gap: 4px; }
-  .outputs .btn { justify-content: flex-start; border-color: transparent; background: none; padding: 0 8px; color: var(--text-2); }
-  .outputs .btn:hover:not(:disabled) { background: var(--raised); color: var(--text); }
-  .outputs .btn .i { color: var(--muted); }
-  .outputs .btn span { flex: 1; text-align: left; }
-  .outputs .btn small { color: var(--muted); font-size: 12px; }
-
-  /* 결과 머리 */
-  .head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
-  .head h2 { font-size: 24px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
-  .counts { display: flex; gap: 16px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
-  .dot.신설, .dot.본조신설 { background: var(--pos); }
-  .dot.삭제 { background: var(--neg); }
-  .dot.개정, .dot.제목개정 { background: var(--text-2); }
-
-  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 24px; overflow-x: auto; }
-  .tabs button { height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; cursor: pointer; color: var(--muted); font-size: 15px; white-space: nowrap;
-    transition: color 150ms var(--ease); }
-  .tabs button:hover { color: var(--text); }
-  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
-  .tabs .n { margin-left: 4px; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
-  .pane { display: none; } .pane.on { display: block; }
-
-  /* 바뀐 곳 */
-  .changes { display: flex; flex-direction: column; gap: 12px; }
-  .change { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); }
-  .change header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .change header .kind { color: var(--text-2); }
-  .change header .loc { font-weight: 600; }
-  .change .body { display: grid; grid-template-columns: 1fr 1fr; }
-  .change .body > div { padding: 12px 16px 16px; white-space: pre-wrap; }
-  .change .body > div + div { border-left: 1px solid var(--line); }
-  .change .lab { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  del { color: var(--neg); text-decoration: line-through; text-decoration-thickness: 1px; }
-  ins { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .empty { color: var(--muted); }
-
-  /* 점검 */
-  .check-pane { display: flex; flex-direction: column; gap: 32px; max-width: 880px; }
-  .check-pane section { display: flex; flex-direction: column; gap: 12px; }
-  .check-pane h3 { font-size: 16px; font-weight: 600; }
-  .note { display: flex; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: var(--r-ctl); background: var(--paper); font-size: 14px; }
-  .note .i { margin-top: 3px; color: var(--accent); }
-  .term { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); font-size: 14px; }
-  .term ul, .hits ul { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
-  .term .where { color: var(--muted); }
-  mark { background: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .search { display: flex; gap: 8px; }
-  .search input { flex: 1; }
-  .hits h4 { font-size: 14px; font-weight: 600; margin-top: 8px; }
-  .hits h4 span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .hits li, .term li { color: var(--text-2); }
-  .hits li b, .term li b { color: var(--text); font-weight: 600; margin-right: 8px; }
+  /* 바뀐 곳: 조문 나무 + 목록 */
+  .split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .tree { border: 1px solid var(--line); }
+  .tree .h { display: flex; border-bottom: 2px solid var(--blue); }
+  .tree .h span { background: var(--blue); color: #fff; font-size: 12px; padding: 3px 10px; }
+  .tree .search { display: flex; padding: 8px; }
+  .tree .search input { flex: 1; min-width: 0; }
+  .tree ul { list-style: none; margin: 0; padding: 0 8px 12px; max-height: 70vh; overflow: auto; }
+  .tree li.hd { color: var(--text-2); margin-top: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree li.hd::before { content: ""; display: inline-block; width: 12px; height: 9px; background: #f3d27a; border: 1px solid #c9a443; border-radius: 1px; margin-right: 6px; vertical-align: -1px; }
+  .tree button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 1px 4px 1px 22px; cursor: pointer; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree button.all { padding-left: 4px; font-weight: 700; }
+  .tree button:hover { color: var(--blue); }
+  .tree button.on { background: #e5eef9; color: var(--blue); }
+  .tree button.same { color: #999; }
+  .tree button .k { margin-left: 4px; font-size: 11px; }
 
   /* 문서 미리보기 */
-  .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 8px 24px rgba(31, 27, 22, 0.06); padding: 48px 56px; font: 15px/1.7 var(--serif); color: #111; max-width: 1120px; }
-  .sheet.narrow { max-width: 760px; }
-  .sheet .t { text-align: center; font-size: 19px; font-weight: 700; margin-bottom: 16px; }
-  .sheet .s { margin-bottom: 8px; }
-  .sheet .c { text-align: center; font-weight: 700; margin: 16px 0 8px; }
-  .sheet p { white-space: pre-wrap; }
-  .sheet table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .sheet th, .sheet td { border: 1px solid #555; padding: 8px 12px; vertical-align: top; white-space: pre-wrap; text-align: left; }
-  .sheet th { text-align: center; font-weight: 400; background: #f3f1ec; letter-spacing: 0.2em; }
-  .sheet tbody tr:hover td { background: #fbf9f4; }
-  .sheet u { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .sheet { border: 1px solid var(--line); padding: 40px 48px; font: 14px/1.75 var(--serif); color: #111; background: #fff; }
+  .sheet .t { text-align: center; font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+  .sheet .s { margin-bottom: 6px; }
+  .sheet .c { text-align: center; font-weight: 700; margin: 12px 0 6px; }
+  .sheet p { white-space: pre-wrap; min-height: 1em; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sheet th, .sheet td { border: 1px solid #555; padding: 6px 10px; vertical-align: top; white-space: pre-wrap; text-align: left; }
+  .sheet th { text-align: center; font-weight: 400; background: #f3f3f3; letter-spacing: 0.3em; }
+  .sheet u { text-underline-offset: 3px; }
+  .sheet .tag { color: var(--blue); background: #e6effb; }
+  .sheet.narrow { max-width: 820px; }
 
-  /* 처음 화면 */
-  .intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; min-height: calc(100vh - 56px - 88px); }
-  .intro h2 { font-size: 28px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; }
-  .intro .lead { margin-top: 16px; color: var(--text-2); font-size: 16px; max-width: 36rem; }
-  .intro ol { margin: 24px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: var(--text-2); }
-  .intro li { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .intro li b { color: var(--text); font-weight: 600; }
-  .intro .sheet { padding: 32px 36px; font-size: 13px; }
-  .intro .sheet table { font-size: 13px; }
-  .intro .cap { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .msg { border: 1px solid var(--line); border-left: 3px solid #e0a43b; padding: 8px 12px; margin-bottom: 4px; background: #fffaf0; }
+  .msg.none { border-left-color: var(--line); background: #fafafa; color: var(--muted); }
+  h3.sec { font-size: 13px; font-weight: 700; margin: 24px 0 8px; padding-left: 8px; border-left: 3px solid var(--blue); line-height: 1.2; }
+  .view > h3.sec:first-child { margin-top: 0; }
+  .log { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: right; }
 
-  .log { font-size: 13px; color: var(--muted); }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 8px); background: var(--text); color: #fff; padding: 8px 16px; border-radius: var(--r-ctl); font-size: 14px; opacity: 0; pointer-events: none;
-    transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
-  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .guide { max-width: 860px; line-height: 1.9; }
+  .guide ol { padding-left: 20px; margin: 0; }
 
-  @media (max-width: 960px) {
-    .shell { grid-template-columns: 1fr; }
-    aside { border-right: 0; border-bottom: 1px solid var(--line); }
-    main { padding: 24px 16px 48px; }
-    .intro { grid-template-columns: 1fr; min-height: 0; }
-    .change .body { grid-template-columns: 1fr; }
-    .change .body > div + div { border-left: 0; border-top: 1px solid var(--line); }
-    .sheet { padding: 24px 16px; }
-    .top p { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 16px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
+  .toast.on { opacity: 1; }
+
+  @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } .tree ul { max-height: 240px; } }
+  @media (max-width: 820px) {
+    .wrap { grid-template-columns: 1fr; padding: 16px; }
+    .gnb button { width: auto; flex: 1; }
+    .util .note, .util .bar, .util a, .brand .sep, .brand .sys { display: none; }
+    table.form th { width: 88px; }
+    .sheet { padding: 20px 16px; }
   }
-  @media print { .top, aside, .tabs { display: none; } .shell { display: block; } .sheet { box-shadow: none; border: 0; } }
+  @media print { .top, .gnb, .lnb, .title, .btns, .tree, .log { display: none !important; } .wrap { display: block; padding: 0; } .split { display: block; } .sheet { border: 0; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- 아이콘: lucide (ISC) -->
-  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="M9 15h6"/></symbol>
 </svg>
 
-<header class="top"><h1>규정 개정 도우미</h1><p>현행 규정과 개정안으로 개정원문·신구조문 대비표·개정문·개정이유를 만듭니다</p></header>
+<header class="top">
+  <div class="brand"><span class="mark">규</span><b>규정 개정 도우미</b><span class="sep">|</span><span class="sys">개정 산출물 작성</span></div>
+  <div class="util"><span class="note">파일은 이 PC 안에서만 처리합니다</span><span class="bar">|</span><a data-page="jobs">작업 목록</a><span class="bar">|</span><a data-page="guide">사용 안내</a></div>
+</header>
+<nav class="gnb" id="gnb">
+  <button data-page="work" class="on">규정 개정</button>
+  <button data-page="jobs">작업 목록</button>
+  <button data-page="guide">사용 안내</button>
+</nav>
 
-<div class="shell">
-  <aside>
-    <section class="group">
-      <h2>파일</h2>
-      <label class="drop" id="drop-cur"><input type="file" accept=".hwpx,.hwp">
-        <svg class="i i-up"><use href="#i-upload"/></svg><svg class="i i-ok"><use href="#i-check"/></svg>
-        <span><b>현행 규정</b><span class="file">HWPX 파일을 끌어 놓거나 눌러서 고르기</span></span></label>
-      <label class="drop" id="drop-rev"><input type="file" accept=".hwpx,.hwp">
-        <svg class="i i-up"><use href="#i-upload"/></svg><svg class="i i-ok"><use href="#i-check"/></svg>
-        <span><b>개정안</b><span class="file">내용만 고친 전문, 태그는 없어도 됨</span></span></label>
-      <p class="meta">HWP 파일은 한글에서 다른 이름으로 저장 → 한글 표준 문서(*.hwpx)로 바꿔서 넣으세요. 파일은 이 PC 안에서만 처리합니다.</p>
-    </section>
-
-    <section class="group">
-      <h2>설정</h2>
-      <div class="row2">
-        <label class="field">개정일<input type="date" id="revisionDate"></label>
-        <label class="field">시행일<input type="date" id="enforceDate" title="비우면 '공포한 날부터 시행한다'로 씁니다"></label>
-      </div>
-      <div class="row2">
-        <label class="field">문서 종류<select id="docKind"><option>규정</option><option>세칙</option><option>지침</option><option>요령</option><option>기준</option></select></label>
-        <label class="field">태그 모양<select id="tagStyle"><option value="0">&lt;개정 날짜&gt;</option><option value="1">(개정 날짜)</option></select></label>
-      </div>
-      <div class="checks">
-        <label class="check"><input type="checkbox" id="hangBase">호·목을 고치면 태그를 항에 붙이기</label>
-        <label class="check"><input type="checkbox" id="makeHyphen">대비표에서 같은 글자를 －로 표시</label>
-        <label class="check"><input type="checkbox" id="tagBlue">새 태그를 파란 글씨로</label>
-        <label class="check"><input type="checkbox" id="addHistory">머리 연혁에 개정일 넣기</label>
-      </div>
-    </section>
-
-    <section class="group">
-      <h2>내려받기</h2>
-      <button class="btn primary" id="dl-all" disabled><svg class="i"><use href="#i-download"/></svg>네 가지 모두 받기</button>
-      <div class="outputs" id="outputs"></div>
-      <p class="log" id="log"></p>
-    </section>
+<div class="wrap">
+  <aside class="lnb">
+    <div class="who">
+      <div class="h">현재 작업</div>
+      <div class="b" id="jobInfo">진행 중인 작업이 없습니다</div>
+    </div>
+    <div class="menu" id="menu">
+      <div class="h">규정 개정</div>
+      <button data-view="setup" class="on">파일·설정</button>
+      <button data-view="changes" disabled>바뀐 곳 <span class="cnt" id="cntChanges"></span></button>
+      <button data-view="check" disabled>점검 <span class="cnt" id="cntCheck"></span></button>
+      <button data-view="compare" disabled>신구조문 대비표</button>
+      <button data-view="amend" disabled>개정문</button>
+      <button data-view="tagged" disabled>개정원문</button>
+      <button data-view="reason" disabled>개정이유</button>
+    </div>
+    <div class="quick">
+      <button id="dl-all" disabled><span class="ic"><svg><use href="#i-download"/></svg></span>산출물 모두 받기<span class="go">›</span></button>
+      <button id="newJob"><span class="ic"><svg><use href="#i-plus"/></svg></span>새 작업 시작<span class="go">›</span></button>
+    </div>
   </aside>
 
   <main>
-    <section id="intro" class="intro">
-      <div>
-        <h2>개정안만 고치면 개정 문서 네 가지가 다시 만들어집니다</h2>
-        <p class="lead">현행 규정과 개정안을 왼쪽에 넣으면 조·항·호·목 단위로 바뀐 곳을 찾아 DLMS와 같은 모양의 HWPX 문서를 만듭니다.</p>
-        <ol>
-          <li><b>개정원문</b><span>개정안 원문에 &lt;개정&gt;·&lt;신설&gt;·삭제·[본조신설] 태그와 연혁을 넣습니다</span></li>
-          <li><b>신구조문 대비표</b><span>바뀐 글자에 밑줄, 안 바뀐 조항은 (생 략)·(현행과 같음)</span></li>
-          <li><b>개정문</b><span>“기여함을”을 “공헌함을”로 한다처럼 조사까지 맞춰 씁니다</span></li>
-          <li><b>개정이유</b><span>의결안 양식에 주요내용을 채워 둡니다</span></li>
-        </ol>
+    <div class="title"><h2 id="pageTitle">파일·설정</h2><div class="crumb" id="crumb"></div></div>
+
+    <section class="view" id="v-setup">
+      <table class="form">
+        <tr><th>현행 규정<span class="req">*</span></th><td>
+          <label class="drop" id="drop-cur"><input type="file" accept=".hwpx,.hwp"><span class="btn dark">파일 선택</span><span class="file">지금 시행 중인 규정 HWPX를 끌어 놓거나 선택</span></label></td></tr>
+        <tr><th>개정안<span class="req">*</span></th><td>
+          <label class="drop" id="drop-rev"><input type="file" accept=".hwpx,.hwp"><span class="btn dark">파일 선택</span><span class="file">내용만 고친 규정 전문 HWPX (태그는 없어도 됨)</span></label></td></tr>
+        <tr><th>개정일<span class="req">*</span></th><td><input type="date" id="revisionDate"><span class="hint">태그와 연혁에 쓰는 날짜</span></td></tr>
+        <tr><th>시행일</th><td><input type="date" id="enforceDate"><span class="hint">비우면 부칙을 "공포한 날부터 시행한다"로 씁니다</span></td></tr>
+        <tr><th>문서 종류</th><td><select id="docKind"><option>규정</option><option>세칙</option><option>지침</option><option>요령</option><option>기준</option></select></td></tr>
+        <tr><th>태그 모양</th><td><select id="tagStyle"><option value="0">&lt;개정 2025. 12. 11.&gt;</option><option value="1">(개정 2025. 12. 11.)</option></select></td></tr>
+        <tr><th>선택 사항</th><td><div class="checks">
+          <label><input type="checkbox" id="hangBase">호·목을 고치면 태그를 항(항이 없으면 조)에 붙이기</label>
+          <label><input type="checkbox" id="makeHyphen">신구조문 대비표 개정안 칸에서 안 바뀐 글자를 －로 표시</label>
+          <label><input type="checkbox" id="tagBlue">새로 넣는 태그를 파란 글씨로 (검토용)</label>
+          <label><input type="checkbox" id="addHistory">규정 머리 연혁에 개정일 줄 넣기</label>
+        </div></td></tr>
+      </table>
+      <div class="box">
+        <b>HWP 파일</b>은 한글에서 <b>파일 → 다른 이름으로 저장하기 → 파일 형식: 한글 표준 문서(*.hwpx)</b>로 저장한 뒤 넣으세요.<br>
+        고칠 곳이 나중에 생기면 <b>개정안만 고쳐서 다시 넣으면</b> 산출물 네 가지가 모두 다시 만들어집니다. 작업은 작업 목록에 저장됩니다.
       </div>
-      <div>
-        <div class="sheet" aria-label="신구조문 대비표 예시">
-          <p class="t">신 ․ 구조문 대비표</p>
-          <p class="s">[연구윤리 규정]</p>
-          <table>
-            <colgroup><col style="width:44%"><col style="width:44%"><col></colgroup>
-            <thead><tr><th>현행</th><th>개정안</th><th>비고</th></tr></thead>
-            <tbody>
-              <tr><td>제1조(목적) 이 규정은 연구윤리 확립에 <u>기여</u>함을 목적으로 한다.</td><td>제1조(목적) － －－－ －－－－ －－－ <u>공헌</u>－－ －－－－ －－.</td><td></td></tr>
-              <tr><td><u>제2조(정의) 이 규정에서 "연구자"란 연구원의 직원을 말한다.</u></td><td>&lt;삭  제&gt;</td><td></td></tr>
-              <tr><td>&lt;본조신설&gt;</td><td><u>제2조의2(연구부정행위) 연구부정행위란 위조, 변조, 표절을 말한다.</u></td><td></td></tr>
-              <tr><td>제3조(적용범위) ① (생 략)
- 1. (생 략)
- <u>2. 위촉연구원</u>
- &lt;신  설&gt;
-② (생 략)</td><td>제3조(적용범위) ① (현행과 같음)
- 1. (현행과 같음)
- &lt;삭  제&gt;
- <u>3. 학생연구원</u>
-② (현행과 같음)</td><td></td></tr>
-            </tbody>
+      <div class="btns"><button class="btn" id="goChanges" disabled>바뀐 곳 보기</button></div>
+    </section>
+
+    <section class="view" id="v-changes" hidden>
+      <div class="split">
+        <div class="tree">
+          <div class="h"><span>조문</span></div>
+          <div class="search"><input type="text" id="treeQ" placeholder="조문 찾기"></div>
+          <ul id="tree"></ul>
+        </div>
+        <div>
+          <div class="sub"><div><div class="cap"><i class="ic-folder"></i><b id="ruleTitle"></b> <span id="filterName">(전체)</span></div>
+            <div class="total">바뀐 곳: <em id="totalChanges">0</em>건<span class="rest" id="kindCounts"></span></div></div></div>
+          <table class="list">
+            <colgroup><col style="width:56px"><col style="width:150px"><col style="width:72px"><col><col></colgroup>
+            <thead><tr><th>번호</th><th>위치</th><th>구분</th><th>현행</th><th>개정안</th></tr></thead>
+            <tbody id="changeRows"></tbody>
           </table>
         </div>
-        <p class="cap">DLMS 매뉴얼 예시를 이 도구로 만든 대비표</p>
       </div>
     </section>
 
-    <section id="results" hidden>
-      <div class="head"><h2 id="ruleTitle"></h2><div class="counts" id="counts"></div></div>
-      <nav class="tabs" id="tabs">
-        <button data-pane="changes" class="on">바뀐 곳</button>
-        <button data-pane="check">점검<span class="n" id="checkCount"></span></button>
-        <button data-pane="compare">신구조문 대비표</button>
-        <button data-pane="amend">개정문</button>
-        <button data-pane="reason">개정이유</button>
-      </nav>
-      <div class="pane on" id="pane-changes"></div>
-      <div class="pane" id="pane-check">
-        <div class="check-pane">
-          <section id="warnSection"><h3>확인할 것</h3><div id="warnings" class="changes"></div></section>
-          <section>
-            <h3>용어 바꾸기 누락</h3>
-            <p class="meta">한 곳에서 바꾼 낱말이 개정안의 다른 조문에 그대로 남아 있는지 찾습니다.</p>
-            <div id="terms" class="changes"></div>
-          </section>
-          <section>
-            <h3>낱말 찾기</h3>
-            <div class="search"><input type="text" id="q" placeholder="직원, 「연구개발특별법」 제10조"><button class="btn" id="qbtn">찾기</button></div>
-            <div id="qres" class="hits"></div>
-          </section>
-        </div>
-      </div>
-      <div class="pane" id="pane-compare"></div>
-      <div class="pane" id="pane-amend"></div>
-      <div class="pane" id="pane-reason">
-        <div class="check-pane">
-          <label class="field">제안이유<textarea id="reason" placeholder="○ 「○○법」 개정에 따라 관련 조문을 정비하려는 것임"></textarea></label>
-          <label class="field">주요내용 (바뀐 곳에서 채웠습니다. 고쳐 써도 됩니다)<textarea id="mainPoints" style="min-height:160px"></textarea></label>
-        </div>
-      </div>
+    <section class="view" id="v-check" hidden>
+      <h3 class="sec">확인할 것</h3>
+      <div id="warnings"></div>
+      <h3 class="sec">용어 바꾸기 누락</h3>
+      <table class="list">
+        <colgroup><col style="width:56px"><col style="width:200px"><col style="width:200px"><col></colgroup>
+        <thead><tr><th>번호</th><th>바꾼 용어</th><th>바꾼 곳</th><th>개정안에 옛 용어가 남은 곳</th></tr></thead>
+        <tbody id="termRows"></tbody>
+      </table>
+      <h3 class="sec">낱말 찾기</h3>
+      <div style="display:flex;gap:4px;margin-bottom:8px"><input type="text" id="q" placeholder="직원, 「연구개발특별법」 제10조" style="flex:1;max-width:420px"><button class="btn" id="qbtn">찾기</button></div>
+      <table class="list" id="qtable" hidden>
+        <colgroup><col style="width:56px"><col style="width:80px"><col style="width:180px"><col></colgroup>
+        <thead><tr><th>번호</th><th>문서</th><th>위치</th><th>내용</th></tr></thead>
+        <tbody id="qrows"></tbody>
+      </table>
     </section>
+
+    <section class="view" id="v-compare" hidden>
+      <div id="compareSheet"></div>
+      <div class="btns"><button class="btn line" data-print>인쇄</button><button class="btn" data-dl="compare">신구조문 대비표 받기</button></div>
+    </section>
+
+    <section class="view" id="v-amend" hidden>
+      <div id="amendSheet"></div>
+      <div class="btns"><button class="btn line" data-print>인쇄</button><button class="btn" data-dl="amend">개정문 받기</button></div>
+    </section>
+
+    <section class="view" id="v-tagged" hidden>
+      <div class="sub"><div class="total">이번에 넣는 태그: <em id="tagCount">0</em>개<span class="rest">파란 바탕이 이번 개정일의 태그입니다</span></div></div>
+      <div id="taggedSheet"></div>
+      <div class="btns"><button class="btn line" data-print>인쇄</button><button class="btn" data-dl="tagged">개정원문 받기</button></div>
+    </section>
+
+    <section class="view" id="v-reason" hidden>
+      <table class="form">
+        <tr><th>제안이유</th><td><textarea id="reason" placeholder="○ 「○○법」 개정에 따라 관련 조문을 정비하려는 것임"></textarea></td></tr>
+        <tr><th>주요내용</th><td><textarea id="mainPoints" style="min-height:140px"></textarea><div class="hint" style="margin:4px 0 0">바뀐 곳으로 채웠습니다. 고쳐 써도 됩니다</div></td></tr>
+      </table>
+      <div class="btns"><button class="btn line" id="resetPoints">주요내용 다시 채우기</button><button class="btn" data-dl="reason">개정이유 받기</button></div>
+    </section>
+
+    <section class="view" id="v-jobs" hidden>
+      <div class="sub"><div><div class="cap"><i class="ic-folder"></i>작업 목록 <span>(이 PC의 브라우저에 저장)</span></div>
+        <div class="total">전체: <em id="jobTotal">0</em>건</div></div></div>
+      <table class="list">
+        <colgroup><col style="width:56px"><col><col style="width:110px"><col style="width:80px"><col style="width:280px"><col style="width:140px"><col style="width:110px"></colgroup>
+        <thead><tr><th>번호</th><th>규정명</th><th>개정일</th><th>바뀐 곳</th><th>파일(현행 / 개정안)</th><th>마지막 작업</th><th>관리</th></tr></thead>
+        <tbody id="jobRows"></tbody>
+      </table>
+      <div class="btns"><button class="btn teal" id="newJob2">새 작업</button></div>
+    </section>
+
+    <section class="view guide" id="v-guide" hidden>
+      <h3 class="sec">순서</h3>
+      <ol>
+        <li><b>파일·설정</b>에서 현행 규정과 개정안(HWPX)을 넣고 개정일을 확인합니다.</li>
+        <li><b>바뀐 곳</b>에서 조·항·호·목마다 바뀐 내용을 확인합니다. 왼쪽 조문을 누르면 그 조만 봅니다.</li>
+        <li><b>점검</b>에서 경고, 용어 바꾸기 누락, 낱말 찾기로 빠진 곳을 확인합니다.</li>
+        <li><b>신구조문 대비표·개정문·개정원문</b>을 미리 보고, <b>개정이유</b>에 제안이유를 씁니다.</li>
+        <li><b>산출물 모두 받기</b>로 네 가지 HWPX를 ZIP 하나로 받습니다. 하나씩 받을 수도 있습니다.</li>
+      </ol>
+      <h3 class="sec">고칠 곳이 나중에 생기면</h3>
+      <p><b>작업 목록</b>에서 작업을 열고 고친 개정안을 다시 넣으면 산출물이 모두 다시 만들어집니다. 이미 같은 날짜 태그가 들어간 파일을 넣어도 태그가 두 번 붙지 않습니다.</p>
+      <h3 class="sec">산출물</h3>
+      <p>개정원문(규정원본), 신구조문 대비표, 개정문(일부개정), 개정이유(의결안)를 모두 HWPX로 만듭니다. 파일 이름은 <b>규정명(개정일)_종류.hwpx</b>입니다.</p>
+      <h3 class="sec">저장 위치</h3>
+      <p>작업 목록과 설정은 이 PC의 브라우저 안에만 저장됩니다. 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
+    </section>
+    <p class="log" id="log"></p>
   </main>
 </div>
 <div class="toast" id="toast" role="status"></div>
