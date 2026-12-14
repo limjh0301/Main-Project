@@ -50,7 +50,7 @@ export async function produce(state, options, { reason = '', mainPoints = null, 
   }
   if (want('compare')) {
     const rows = O.comparisonRows(cur.rule, rev.rule, changes, options);
-    out.push({ id: 'compare', name: `${base}_신구대비표.hwpx`, bytes: await buildDocument(O.comparisonBlocks(title, rows), { landscape: true }).save() });
+    out.push({ id: 'compare', name: `${base}_신구대비표.hwpx`, bytes: await buildDocument(O.comparisonBlocks(title, rows), { margin: O.COMPARE_STYLE.margin }).save() });
   }
   if (want('amend')) {
     const lines = O.amendmentLines(cur.rule, rev.rule, changes, cur.paras, rev.paras, options);

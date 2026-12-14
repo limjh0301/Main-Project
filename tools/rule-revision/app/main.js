@@ -181,11 +181,11 @@ function render() {
   renderCheck();
 
   const rows = O.comparisonRows(state.cur.rule, state.rev.rule, state.changes, o);
-  const cell = (ps) => ps.map((p) => p.runs.map((r) => (r.style === 'u' ? `<u>${esc(r.text)}</u>` : esc(r.text))).join('')).join('\n');
-  $('compareSheet').innerHTML = `<div class="sheet"><p class="t">신 ․ 구조문 대비표</p><p class="s">[${esc(state.rev.rule.title)}]</p>
-    <table><colgroup><col style="width:44%"><col style="width:44%"><col></colgroup>
-    <thead><tr><th>현행</th><th>개정안</th><th>비고</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td><td></td></tr>`).join('')}</tbody></table></div>`;
+  const cell = (ps) => ps.map((p) => `<p>${p.runs.map((r) => (r.style === 'u' ? `<u>${esc(r.text)}</u>` : esc(r.text))).join('')}</p>`).join('');
+  $('compareSheet').innerHTML = `<div class="sheet cmp"><p class="h">□ 신 ․ 구조문 대비표</p>
+    <table><colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+    <thead><tr><th>현   행</th><th>개 정 안</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td></tr>`).join('')}</tbody></table></div>`;
 
   const lines = O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, o);
   $('amendSheet').innerHTML = `<div class="sheet narrow">${lines.map((l) => (l.kind === 'title' ? `<p class="t">${esc(l.text)}</p>` : l.kind === 'addenda-title' ? `<p class="c">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`)).join('')}</div>`;

@@ -1,6 +1,6 @@
 // 산출물: 개정원문(태그 넣기), 신구조문대비표, 개정문, 개정이유(의결안)
 import { tag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
-import { cmpText, fullLines, lastPara, keyCompare, location } from './rule.js';
+import { cmpText, ownText, fullLines, lastPara, keyCompare, location } from './rule.js';
 import { hunks, wordDiff, tokenize } from './compare.js';
 import { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText } from './hwpx.js';
 
@@ -140,7 +140,7 @@ export function historyLine(sample, date) {
   return out.replace(/(제|전부\s*개|일부\s*개|전문\s*개|부분\s*개|전면\s*개)(\s*)정/, '개$2정').replace(/^(\s*[ㆍ·(\[]?\s*)(폐\s*지|시\s*행)/, '$1개정');
 }
 
-// ---------------------------------------------------------------- 글자 단위 비교(신구대비표용)
+// ---------------------------------------------------------------- 글자 단위 비교(화면 미리보기용)
 export function charDiff(a, b) {
   const x = [...a]; const y = [...b];
   const n = x.length; const m = y.length;
@@ -156,45 +156,106 @@ export function charDiff(a, b) {
   }
   while (i < n) push('-', x[i++]);
   while (j < m) push('+', y[j++]);
-  return cleanup(out);
+  return out;
 }
-
-// 바뀐 곳 사이에 낀 1글자짜리 같은 부분(공백 제외)은 바뀐 것으로 합쳐 읽기 쉽게 한다
-function cleanup(d) {
-  const out = [];
-  for (let k = 0; k < d.length; k++) {
-    const s = d[k];
-    if (s.op === '=' && [...s.text].length === 1 && /\S/.test(s.text) && k > 0 && k < d.length - 1 && d[k - 1].op !== '=' && d[k + 1].op !== '=') {
-      out.push({ op: '-', text: s.text }, { op: '+', text: s.text });
-    } else out.push({ ...s });
-  }
-  const merged = [];
-  // 같은 종류끼리 다시 모으되 '-'를 '+'보다 앞에 둔다
-  let buf = null;
-  for (const s of out) {
-    if (s.op === '=') { if (buf) { merged.push(...buf); buf = null; } merged.push(s); continue; }
-    if (!buf) buf = [{ op: '-', text: '' }, { op: '+', text: '' }];
-    buf[s.op === '-' ? 0 : 1].text += s.text;
-  }
-  if (buf) merged.push(...buf);
-  return merged.filter((s) => s.text);
-}
-
-const hyphen = (s) => s.replace(/[^\s.,·ㆍ:;!?()「」“”"'‘’<>\[\]]/g, '－');
 
 // ---------------------------------------------------------------- 2. 신구조문대비표
+// 기존 결재 문서(DLMS 출력)의 모양을 따른다.
+//  - 2열(현   행 | 개 정 안), 항목(조·항·호·목) 하나가 표의 한 줄
+//  - 바뀐 낱말에 밑줄(띄어쓰기 단위), 제목이 바뀌면 괄호까지 밑줄
+//  - 개정안 열의 바뀌지 않은 글자는 한글·전각 '－', 반각 '-', 띄어쓰기·마침표는 그대로
+//  - 안 바뀐 항목은 "1.~3. (생 략)" / "1.~3. (현행과 같음)"
+//  - 신설은 "<신  설>"/"<본조신설>", 새 글에는 밑줄을 긋지 않는다
+
+/** 개정안 열의 바뀌지 않은 글자를 줄표로 */
+export function hyphen(s) {
+  return [...s].map((ch) => (ch === '.' || /\s/.test(ch) ? ch : /[\x21-\x7e]/.test(ch) ? '-' : '－')).join('');
+}
+
 /**
- * 반환: {rows:[{left:[para], right:[para]}]} para = {runs:[{text, style}]}
+ * 신구대비표용 낱말 비교. 반환: [{op:'='|'-'|'+', t}] (낱말·띄어쓰기 단위)
+ * 앞뒤 같은 부분을 떼고 비교하며, 끼워 넣기·지우기만 있는 곳은 앞뒤 낱말까지 바뀐 것으로 본다
+ * (현행 열에도 밑줄이 있어야 어디가 바뀌었는지 보이므로).
+ */
+export function tokenDiff(a, b) {
+  const x = tokenize(a); const y = tokenize(b);
+  let p = 0; while (p < x.length && p < y.length && x[p] === y[p]) p++;
+  let s = 0; while (s < x.length - p && s < y.length - p && x[x.length - 1 - s] === y[y.length - 1 - s]) s++;
+  const xm = x.slice(p, x.length - s); const ym = y.slice(p, y.length - s);
+  const n = xm.length; const m = ym.length;
+  const ops = x.slice(0, p).map((t) => ({ op: '=', t }));
+  if (n * m > 4e6) {
+    ops.push(...xm.map((t) => ({ op: '-', t })), ...ym.map((t) => ({ op: '+', t })));
+  } else {
+    // 낱말이 맞는 쪽을 앞세우고, 띄어쓰기는 같은 낱말 옆에 있는 것끼리 맞춘다
+    const w = (i, j) => {
+      if (isWord(xm[i])) return 4;
+      return 1 + (i > 0 && j > 0 && xm[i - 1] === ym[j - 1] ? 1 : 0) + (i + 1 < n && j + 1 < m && xm[i + 1] === ym[j + 1] ? 1 : 0);
+    };
+    const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+      L[i][j] = xm[i] === ym[j] ? Math.max(L[i + 1][j + 1] + w(i, j), L[i + 1][j], L[i][j + 1]) : Math.max(L[i + 1][j], L[i][j + 1]);
+    }
+    let i = 0; let j = 0;
+    while (i < n && j < m) {
+      if (xm[i] === ym[j] && L[i][j] === L[i + 1][j + 1] + w(i, j)) { ops.push({ op: '=', t: xm[i] }); i++; j++; } else if (L[i][j + 1] >= L[i + 1][j]) ops.push({ op: '+', t: ym[j++] }); else ops.push({ op: '-', t: xm[i++] });
+    }
+    while (i < n) ops.push({ op: '-', t: xm[i++] });
+    while (j < m) ops.push({ op: '+', t: ym[j++] });
+  }
+  ops.push(...x.slice(x.length - s).map((t) => ({ op: '=', t })));
+  return widen(ops);
+}
+
+const isWord = (t) => /\S/.test(t);
+function widen(ops) {
+  const conv = new Set();
+  for (let k = 0; k < ops.length;) {
+    if (ops[k].op === '=') { k++; continue; }
+    let e = k; while (e < ops.length && ops[e].op !== '=') e++;
+    const hunk = ops.slice(k, e);
+    const del = hunk.some((o) => o.op === '-' && isWord(o.t));
+    const ins = hunk.some((o) => o.op === '+' && isWord(o.t));
+    if (del !== ins) {
+      for (let i = k - 1; i >= 0 && ops[i].op === '='; i--) { conv.add(i); if (isWord(ops[i].t)) break; }
+      for (let i = e; i < ops.length && ops[i].op === '='; i++) { conv.add(i); if (isWord(ops[i].t)) break; }
+    }
+    k = e;
+  }
+  const out = [];
+  ops.forEach((o, i) => { if (conv.has(i)) out.push({ op: '-', t: o.t }, { op: '+', t: o.t }); else out.push(o); });
+  return out;
+}
+
+/** tokenDiff 결과에서 한쪽 열의 글자 run을 만든다 */
+function sideRuns(ops, side, makeHyphen) {
+  const out = [];
+  for (const o of ops) {
+    if (o.op !== '=' && o.op !== side) continue;
+    const style = o.op === '=' ? undefined : 'u';
+    const text = o.op === '=' && side === '+' && makeHyphen ? hyphen(o.t) : o.t;
+    const l = out[out.length - 1];
+    if (l && l.style === style) l.text += text; else out.push({ text, style });
+  }
+  return out;
+}
+
+const sp = (s) => s.replace(/[\s 　]+/g, ' ').trim();
+const OMIT_L = '(생 략)';
+const OMIT_R = '(현행과 같음)';
+
+/**
+ * 반환: [{left:[para], right:[para]}] — 표의 한 줄씩. para = {runs:[{text, style}]}
  */
 export function comparisonRows(cur, rev, changes, options) {
   const o = { ...DEFAULT_OPTIONS, ...options };
-  const changed = new Map(); // node -> [change]
   const touch = new Set();
+  const kindsOf = new Map();
   for (const c of changes) {
     for (const n of [c.cur, c.rev]) {
       if (!n) continue;
-      if (!changed.has(n)) changed.set(n, []);
-      changed.get(n).push(c);
+      if (!kindsOf.has(n)) kindsOf.set(n, new Set());
+      kindsOf.get(n).add(c.kind);
       for (let x = n; x; x = x.parent) touch.add(x);
     }
   }
@@ -202,101 +263,109 @@ export function comparisonRows(cur, rev, changes, options) {
   const curJo = new Map(cur.articles.map((a) => [a.key, a]));
   const revJo = new Map(rev.articles.map((a) => [a.key, a]));
   const rows = [];
-  for (const k of joKeys) {
-    const a = curJo.get(k); const b = revJo.get(k);
-    const left = []; const right = [];
-    walkPair(a, b, left, right);
-    rows.push({ left: joinLines(left), right: joinLines(right) });
-  }
+  const row = (left, right) => rows.push({ left: left.map(P), right: right.map(P) });
+  for (const k of joKeys) pair(curJo.get(k), revJo.get(k));
   return rows;
 
-  function walkPair(a, b, left, right) {
-    const ca = a && changed.get(a) || [];
-    const cb = b && changed.get(b) || [];
-    const kinds = new Set([...ca, ...cb].filter((c) => c.cur === a && c.rev === b || (c.cur === a && !c.rev) || (!c.cur && c.rev === b) || (c.cur === a && c.rev === b)).map((c) => c.kind));
-    if (!a || (a.deleted && b && !b.deleted)) { // 신설
-      left.push(P([{ text: `${INDENT[b.level]}${b.level === 'jo' ? '<본조신설>' : '<신  설>'}` }]));
-      for (const l of fullLines(b)) right.push(P([{ text: INDENT[l.level] }, { text: l.text, style: 'u' }]));
-      return;
-    }
-    if (!b || (b.deleted && !a.deleted)) { // 삭제
-      for (const l of fullLines(a)) left.push(P([{ text: INDENT[l.level] }, { text: l.text, style: 'u' }]));
-      right.push(P([{ text: `${INDENT[a.level]}<삭  제>` }]));
-      return;
-    }
-    const head = (n, side) => {
-      if (n.level !== 'jo') return [{ text: INDENT[n.level] + n.label }];
-      if (n.title === null) return [{ text: n.label }];
-      if (!kinds.has('제목개정')) return [{ text: `${n.label}(${n.title})` }];
-      const d = charDiff(norm(a.title), norm(b.title));
-      return [{ text: `${n.label}(` }, ...side(d), { text: ')' }];
+  function pair(a, b) {
+    if (!a || (a.deleted && b && !b.deleted)) { row([[{ text: b.level === 'jo' ? '<본조신설>' : '<신  설>' }]], plainLines(b)); return; }
+    if (!b || (b.deleted && !a.deleted)) { row(plainLines(a), [[{ text: '<삭  제>' }]]); return; }
+    const kinds = new Set([...(kindsOf.get(a) || []), ...(kindsOf.get(b) || [])]);
+    const head = (n) => {
+      if (n.level !== 'jo') return [{ text: n.label }];
+      const t = n.title === null ? '' : `(${n.title})`;
+      return kinds.has('제목개정') && t ? [{ text: n.label }, { text: t, style: 'u' }] : [{ text: n.label + t }];
     };
-    const leftSide = (d) => d.filter((s) => s.op !== '+').map((s) => ({ text: s.text, style: s.op === '-' ? 'u' : undefined }));
-    const rightSide = (d) => d.filter((s) => s.op !== '-').map((s) => ({ text: s.op === '=' && o.makeHyphen ? hyphen(s.text) : s.text, style: s.op === '+' ? 'u' : undefined }));
-    const rightTitle = (d) => d.filter((s) => s.op !== '-').map((s) => ({ text: s.text, style: s.op === '+' ? 'u' : undefined }));
-
-    if (kinds.has('개정')) {
-      const d = charDiff(cmpText(a), cmpText(b));
-      left.push(P([...head(a, leftSide), { text: ' ' }, ...leftSide(d)]));
-      right.push(P([...head(b, rightTitle), { text: ' ' }, ...rightSide(d)]));
-    } else if (touch.has(a) || touch.has(b)) {
-      const hasOwn = cmpText(a) !== '';
-      left.push(P([...head(a, leftSide), { text: hasOwn ? ' (생 략)' : '' }]));
-      right.push(P([...head(b, rightTitle), { text: hasOwn ? ' (현행과 같음)' : '' }]));
-      // 조 줄에 첫 항이 붙어 있으면(제3조(적용범위) ① …) 다음 줄과 합친다
-      if (!hasOwn && a.level === 'jo' && b.children[0] && b.children[0].paras[0] === b.paras[0]) { left[left.length - 1].joinNext = true; right[right.length - 1].joinNext = true; }
+    const [lb, rb] = body(a, b, kinds);
+    const isJo = a.level === 'jo';
+    const inline = isJo && !lb && inlineFirst(a) && inlineFirst(b);
+    let skip = null;
+    if (inline) {
+      const x = a.children[0]; const y = b.children[0];
+      const [cl, cr] = body(x, y, new Set([...(kindsOf.get(x) || []), ...(kindsOf.get(y) || [])]));
+      const gap = cl && cl.omit ? '  ' : ' ';
+      row([[...head(a), { text: ` ${x.label}` }, ...(cl ? [{ text: gap }, ...cl] : [])]],
+        [[...head(b), { text: ` ${y.label}` }, ...(cr ? [{ text: gap }, ...cr] : [])]]);
+      children(x, y);
+      skip = x.key;
+    } else {
+      const gap = lb && lb.omit && isJo ? '  ' : ' ';
+      row([[...head(a), ...(lb ? [{ text: gap }, ...lb] : [])]], [[...head(b), ...(rb ? [{ text: gap }, ...rb] : [])]]);
     }
-    // 자식
+    children(a, b, skip);
+  }
+
+  // 항목 자체의 글: 바뀌었으면 밑줄 비교, 아니면 (생 략)/(현행과 같음), 글이 없으면 null
+  function body(a, b, kinds) {
+    const L = sp(stripTags(ownText(a), { strict: true }));
+    const R = sp(stripTags(ownText(b), { strict: true }));
+    if (!L && !R) return [null, null];
+    if (kinds.has('개정') && L !== R) {
+      const d = tokenDiff(L, R);
+      return [sideRuns(d, '-'), sideRuns(d, '+', o.makeHyphen)];
+    }
+    const l = [{ text: OMIT_L }]; const r = [{ text: OMIT_R }];
+    l.omit = true; r.omit = true;
+    return [l, r];
+  }
+
+  function children(a, b, skip) {
     const am = new Map(a.children.map((x) => [x.key, x]));
     const bm = new Map(b.children.map((x) => [x.key, x]));
-    const keys = [...new Set([...am.keys(), ...bm.keys()])].sort(keyCompare);
+    const keys = [...new Set([...am.keys(), ...bm.keys()])].filter((k) => k !== skip).sort(keyCompare);
     let same = [];
     const flush = () => {
       if (!same.length) return;
-      const lv = same[0].level;
-      const lab = same.length === 1 ? same[0].label : `${same[0].label} ～ ${same[same.length - 1].label}`;
-      left.push(P([{ text: `${INDENT[lv]}${lab} (생 략)` }]));
-      right.push(P([{ text: `${INDENT[lv]}${lab} (현행과 같음)` }]));
+      const lab = same.length === 1 ? same[0].label : `${same[0].label}~${same[same.length - 1].label}`;
+      row([[{ text: `${lab} ${OMIT_L}` }]], [[{ text: `${lab} ${OMIT_R}` }]]);
       same = [];
     };
     for (const k of keys) {
       const x = am.get(k); const y = bm.get(k);
-      if (x && y && !touch.has(x) && !touch.has(y)) { if (!x.deleted) same.push(x); continue; }
+      if (x && y && !touch.has(x) && !touch.has(y)) { same.push(x); continue; }
       if (x && !y && x.deleted) continue;
       flush();
-      walkPair(x, y, left, right);
+      pair(x, y);
     }
     flush();
   }
 }
 
-function joinLines(list) {
-  const out = [];
-  for (let i = 0; i < list.length; i++) {
-    const p = list[i];
-    if (p.joinNext && list[i + 1]) {
-      const nx = list[++i];
-      out.push(P([...p.runs, { text: ' ' }, ...nx.runs.map((r, k) => (k === 0 ? { ...r, text: r.text.replace(/^\s+/, '') } : r))]));
-    } else out.push(p);
-  }
-  return out;
+// 조 줄에 첫 항이 붙어 있는가(제3조(목적) ① …)
+const inlineFirst = (n) => n.children[0] && n.children[0].level === 'hang' && n.children[0].paras[0] === n.paras[0];
+
+// 신설·삭제 항목의 글(문단마다 한 줄, 조 줄에 붙은 첫 항은 합친다)
+function plainLines(n) {
+  const lines = fullLines(n).map((l) => l.text);
+  if (n.level === 'jo' && !cmpText(n) && inlineFirst(n) && lines.length > 1) lines.splice(0, 2, `${lines[0]} ${lines[1]}`);
+  return lines.map((t) => [{ text: t }]);
 }
 
 const P = (runs) => ({ runs: runs.filter((r) => r.text !== '') });
 const top = (n) => { let x = n; while (x.parent) x = x.parent; return x; };
 
+export const COMPARE_STYLE = {
+  font: '맑은 고딕', size: 1200, // 표 글자
+  width: 47827, widths: [23915, 23912], headHeight: 1482,
+  indent: [-1888, -1890], // 내어쓰기(현행, 개정안)
+  margin: { left: 5669, right: 5669, top: 4251, bottom: 4251, header: 4251, footer: 4251 },
+};
+
+/** 신구조문 대비표 표 블록(제목 줄 포함) */
+export function comparisonTable(rows) {
+  const S = COMPARE_STYLE;
+  const headCell = (t) => ({ font: S.font, size: S.size, height: S.headHeight, valign: 'CENTER', paras: [{ runs: [{ text: t, bold: true }], align: 'CENTER' }] });
+  const cell = (paras, indent) => ({ font: S.font, size: S.size, paras: paras.map((p) => ({ ...p, align: 'JUSTIFY', indent })) });
+  return {
+    type: 'table', width: S.width, widths: S.widths, header: 1,
+    rows: [[headCell('현   행'), headCell('개 정 안')], ...rows.map((r) => [cell(r.left, S.indent[0]), cell(r.right, S.indent[1])])],
+  };
+}
+
+export const sectionHead = (text) => ({ type: 'p', runs: [{ text, bold: true }], size: 1500, font: '휴먼명조' });
+
 export function comparisonBlocks(title, rows) {
-  return [
-    { type: 'p', runs: [{ text: '신 ․ 구조문 대비표' }], align: 'CENTER', size: 1600, bold: true },
-    { type: 'p', runs: [{ text: `[${title}]` }] },
-    {
-      type: 'table', widths: [44, 44, 12], header: 1,
-      rows: [
-        [{ runs: [{ text: '현   행' }], align: 'CENTER', valign: 'CENTER' }, { runs: [{ text: '개 정 안' }], align: 'CENTER', valign: 'CENTER' }, { runs: [{ text: '비 고' }], align: 'CENTER', valign: 'CENTER' }],
-        ...rows.map((r) => [{ paras: r.left }, { paras: r.right }, { paras: [{ runs: [] }] }]),
-      ],
-    },
-  ];
+  return [sectionHead('□ 신 ․ 구조문 대비표'), comparisonTable(rows)];
 }
 
 // ---------------------------------------------------------------- 3. 개정문

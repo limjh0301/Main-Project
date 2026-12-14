@@ -11,8 +11,11 @@ const PAREN = new RegExp(`\\s*\\(\\s*(?:개정|신설)\\s*${D}(?:\\s*,\\s*(?:(?:
 // 삭제<2021. 3. 19.> / 삭제 <...>
 const DELETED = new RegExp(`^\\s*삭\\s*제\\s*(?:<\\s*${D}(?:\\s*,\\s*${D})*\\s*>)?\\s*$`);
 
-export function stripTags(s) {
-  return s.replace(SQUARE, '').replace(ANGLE, '').replace(PAREN, '');
+// DLMS가 태그로 읽지 않는 "(신설2016.7.11.)"처럼 띄어 쓰지 않은 괄호 태그는 strict에서 본문으로 둔다
+const PAREN_STRICT = new RegExp(`\\s*\\(\\s*(?:개정|신설)\\s+${D}(?:\\s*,\\s*(?:(?:개정|신설)\\s*)?${D})*\\s*\\)`, 'g');
+
+export function stripTags(s, { strict = false } = {}) {
+  return s.replace(SQUARE, '').replace(ANGLE, '').replace(strict ? PAREN_STRICT : PAREN, '');
 }
 
 export function isDeletedText(s) {

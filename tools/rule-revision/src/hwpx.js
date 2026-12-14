@@ -87,15 +87,20 @@ export class HwpxDoc {
   }
 
   /** 기존 글자 모양을 복제해 색/밑줄/굵기/크기를 바꾼 새 charPr id를 돌려준다(같은 요청은 재사용) */
-  charPr(baseId = '0', { color, underline, bold, height } = {}) {
+  charPr(baseId = '0', { color, underline, bold, height, font } = {}) {
     this._cpCache = this._cpCache || new Map();
-    const key = JSON.stringify([baseId, color, underline, bold, height]);
+    const key = JSON.stringify([baseId, color, underline, bold, height, font]);
     if (this._cpCache.has(key)) return this._cpCache.get(key);
     const list = findDeep(this.header, 'hh:charProperties');
     const base = kids(list, 'hh:charPr').find((n) => attr(n, 'id') === String(baseId)) || kids(list, 'hh:charPr')[0];
     const n = clone(base);
     if (color) setAttr(n, 'textColor', color);
     if (height) setAttr(n, 'height', height);
+    if (font) {
+      const ids = this.font(font);
+      const ref = kid(n, 'hh:fontRef');
+      for (const [lang, id] of Object.entries(ids)) setAttr(ref, lang, id);
+    }
     if (underline) {
       const u = kid(n, 'hh:underline');
       if (u) { setAttr(u, 'type', 'BOTTOM'); setAttr(u, 'shape', 'SOLID'); }
@@ -109,16 +114,41 @@ export class HwpxDoc {
     return id;
   }
 
-  /** 문단 모양 복제(정렬, 왼쪽 여백) */
-  paraPr(baseId = '0', { align, left } = {}) {
+  /** 글꼴 이름 → 언어별 글꼴 id({hangul:'3', latin:'3', …}). 없으면 모든 언어에 더한다. */
+  font(face) {
+    this._fontCache = this._fontCache || new Map();
+    if (this._fontCache.has(face)) return this._fontCache.get(face);
+    const ids = {};
+    for (const ff of kids(findDeep(this.header, 'hh:fontfaces'), 'hh:fontface')) {
+      const fonts = kids(ff, 'hh:font');
+      let f = fonts.find((x) => attr(x, 'face') === face);
+      if (!f) {
+        f = el('hh:font', { id: fonts.length, face, type: 'TTF', isEmbedded: 0 });
+        ff.children.push(f);
+        setAttr(ff, 'fontCnt', fonts.length + 1);
+      }
+      ids[String(attr(ff, 'lang')).toLowerCase()] = String(attr(f, 'id'));
+    }
+    this._fontCache.set(face, ids);
+    return ids;
+  }
+
+  /** 문단 모양 복제(정렬, 왼쪽 여백, 내어쓰기(음수 indent)) */
+  paraPr(baseId = '0', { align, left, indent } = {}) {
     this._ppCache = this._ppCache || new Map();
-    const key = JSON.stringify([baseId, align, left]);
+    const key = JSON.stringify([baseId, align, left, indent]);
     if (this._ppCache.has(key)) return this._ppCache.get(key);
     const list = findDeep(this.header, 'hh:paraProperties');
     const base = kids(list, 'hh:paraPr').find((n) => attr(n, 'id') === String(baseId)) || kids(list, 'hh:paraPr')[0];
     const n = clone(base);
     if (align) setAttr(kid(n, 'hh:align'), 'horizontal', align);
     if (left !== undefined) for (const m of walk(n)) if (m.type === 'el' && m.name === 'hc:left') setAttr(m, 'value', left);
+    if (indent !== undefined) {
+      // 한글이 저장하는 모양을 따른다: hp:case 값의 두 배를 hp:default에 둔다
+      for (const sw of walk(n)) if (sw.type === 'el' && (sw.name === 'hp:case' || sw.name === 'hp:default')) {
+        for (const m of walk(sw)) if (m.type === 'el' && m.name === 'hc:intent') setAttr(m, 'value', sw.name === 'hp:case' ? indent : indent * 2);
+      }
+    }
     const id = this._append('hh:paraProperties', 'hh:paraPr', n);
     this._ppCache.set(key, id);
     return id;
@@ -239,7 +269,7 @@ export function insertParaAfter(sectionRoot, p, str, charPrId) {
  * blocks: [{type:'p', runs:[{text, style}], align, size, bold} | {type:'table', widths:[], rows:[[{runs, align}]], header: n}]
  * style: 'u'(밑줄) | 'tag'(파란 글씨) | 'b'(굵게)
  */
-export function buildDocument(blocks, { landscape = false } = {}) {
+export function buildDocument(blocks, { landscape = false, margin = null } = {}) {
   const doc = HwpxDoc.blank();
   const sec = doc.sectionRoot('Contents/section0.xml');
   const first = kids(sec, 'hp:p')[0];
@@ -248,10 +278,18 @@ export function buildDocument(blocks, { landscape = false } = {}) {
       const w = attr(n, 'width'); setAttr(n, 'width', attr(n, 'height')); setAttr(n, 'height', w); setAttr(n, 'landscape', 'NARROWLY');
     }
   }
+  let pageWidth = landscape ? 84186 - 8504 * 2 : 42520;
+  if (margin) {
+    for (const n of walk(first)) if (n.type === 'el' && n.name === 'hp:pagePr') {
+      const m = kid(n, 'hp:margin');
+      for (const [k, v] of Object.entries(margin)) setAttr(m, k, v);
+      pageWidth = Number(attr(n, 'width')) - Number(attr(m, 'left')) - Number(attr(m, 'right'));
+    }
+  }
   // 첫 문단(구역 정의)의 빈 글자 run은 그대로 두고, 이후 문단을 붙인다.
-  const pageWidth = landscape ? 84186 - 8504 * 2 : 42520;
-  const cp = (style, size, bold) => {
+  const cp = (style, size, bold, font) => {
     const o = {};
+    if (font) o.font = font;
     if (style === 'u') o.underline = true;
     if (style === 'tag') o.color = '#0000FF';
     if (style === 'b' || bold) o.bold = true;
@@ -259,8 +297,8 @@ export function buildDocument(blocks, { landscape = false } = {}) {
     return Object.keys(o).length ? doc.charPr('0', o) : '0';
   };
   const para = (b) => {
-    const pp = b.align || b.left ? doc.paraPr('0', { align: b.align, left: b.left }) : '0';
-    const runs = (b.runs && b.runs.length ? b.runs : [{ text: '' }]).map((r) => makeRun(r.text, cp(r.style, b.size, b.bold)));
+    const pp = b.align || b.left || b.indent ? doc.paraPr('0', { align: b.align, left: b.left, indent: b.indent }) : '0';
+    const runs = (b.runs && b.runs.length ? b.runs : [{ text: '' }]).map((r) => makeRun(r.text, cp(r.style, b.size, r.bold || b.bold, b.font)));
     return el('hp:p', { id: newId(), paraPrIDRef: pp, styleIDRef: 0, pageBreak: 0, columnBreak: 0, merged: 0 }, runs);
   };
   let firstUsed = false;
@@ -289,16 +327,18 @@ export function buildDocument(blocks, { landscape = false } = {}) {
 function table(doc, b, pageWidth, para) {
   const border = doc.solidBorder();
   const total = b.widths.reduce((s, w) => s + w, 0);
-  const widths = b.widths.map((w) => Math.floor((w / total) * pageWidth));
+  const width = b.width || pageWidth;
+  const widths = b.widths.map((w) => Math.floor((w / total) * width));
   const rowH = 282;
+  const cellPara = (c) => (pb) => para({ font: c.font, size: c.size, ...pb });
   const rows = b.rows.map((cells, r) => el('hp:tr', {}, cells.map((c, ci) => el('hp:tc', {
     name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: border,
   }, [
     el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
-      (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map((pb) => para(pb))),
+      (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map(cellPara(c))),
     el('hp:cellAddr', { colAddr: ci, rowAddr: r }),
     el('hp:cellSpan', { colSpan: 1, rowSpan: 1 }),
-    el('hp:cellSz', { width: widths[ci], height: rowH }),
+    el('hp:cellSz', { width: widths[ci], height: c.height || rowH }),
     el('hp:cellMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
   ]))));
   const tbl = el('hp:tbl', {

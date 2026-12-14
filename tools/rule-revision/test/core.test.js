@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CURRENT, REVISED, makeDoc } from './fixtures.js';
 import { HwpxDoc, HwpBinaryError, buildDocument } from '../src/hwpx.js';
 import { readZip, writeZip } from '../src/zip.js';
+import { serialize } from '../src/xml.js';
 import { parseRule } from '../src/rule.js';
 import { compareRules } from '../src/compare.js';
 import { tag, mergeTrailingTag, stripTags, isDeletedText } from '../src/tags.js';
@@ -91,19 +92,67 @@ test('조사 고르기', () => {
   assert.equal(O.ro('10'), '으로'); // 십
 });
 
-test('신구조문대비표', async () => {
+test('신구조문대비표: 결재 문서와 같은 모양(한 항목이 한 줄, 2열)', async () => {
   const { ra, rb, cmp } = await load();
   const rows = O.comparisonRows(ra, rb, cmp.changes, opt);
   const flat = rows.map((r) => [r.left.map(runsText), r.right.map(runsText)]);
-  assert.equal(rows.length, 5);
-  assert.equal(flat[0][0][0], '제1조(목적) 이 규정은 연구윤리 확립에 _기여_함을 목적으로 한다.');
-  assert.match(flat[0][1][0], /^제1조\(목적\) [－ ]+_공헌_－－ /);
-  assert.deepEqual(flat[1][1], ['<삭  제>']);
-  assert.deepEqual(flat[2][0], ['<본조신설>']);
-  assert.deepEqual(flat[3][0], ['제3조(적용범위) ① (생 략)', ' 1. (생 략)', ' _2. 위촉연구원_', ' <신  설>', '② (생 략)']);
-  assert.deepEqual(flat[3][1], ['제3조(적용범위) ① (현행과 같음)', ' 1. (현행과 같음)', ' <삭  제>', ' _3. 학생연구원_', '② (현행과 같음)']);
+  assert.deepEqual(flat, [
+    [['제1조(목적) 이 규정은 연구윤리 확립에 _기여함을_ 목적으로 한다.'], ['제1조(목적) － －－－ －－－－ －－－ _공헌함을_ －－－－ －－.']],
+    [['제2조(정의) 이 규정에서 "연구자"란 연구원의 직원을 말한다.'], ['<삭  제>']],
+    [['<본조신설>'], ['제2조의2(연구부정행위) 연구부정행위란 위조, 변조, 표절을 말한다.']],
+    [['제3조(적용범위) ①  (생 략)'], ['제3조(적용범위) ①  (현행과 같음)']],
+    [['1. (생 략)'], ['1. (현행과 같음)']],
+    [['2. 위촉연구원'], ['<삭  제>']],
+    [['<신  설>'], ['3. 학생연구원']],
+    [['② (생 략)'], ['② (현행과 같음)']],
+    [['제4조(위원회) 위원회는 위원장을 포함한 _7명_ 이내로 구성한다.'], ['제4조(위원회) －－－－ －－－－ －－－ _9명_ －－－ －－－－.']],
+  ]);
   const noHyphen = O.comparisonRows(ra, rb, cmp.changes, { ...opt, makeHyphen: false });
-  assert.equal(runsText(noHyphen[4].right[0]), '제4조(위원회) 위원회는 위원장을 포함한 _9_명 이내로 구성한다.');
+  assert.equal(runsText(noHyphen[8].right[0]), '제4조(위원회) 위원회는 위원장을 포함한 _9명_ 이내로 구성한다.');
+});
+
+test('신구조문대비표: 줄표·밑줄 규칙', async () => {
+  // 한글·전각은 －, 반각(숫자·영문·괄호·쉼표)은 -, 띄어쓰기와 마침표는 그대로
+  assert.equal(O.hyphen('제10조(가) A, 3. ‘나’'), '－--－-－- -- -. －－－');
+  const t = (a, b) => {
+    const d = O.tokenDiff(a, b);
+    const side = (op) => d.filter((x) => x.op === '=' || x.op === op).map((x) => (x.op === '=' ? x.t : `[${x.t}]`)).join('').replace(/\]\[/g, '');
+    return [side('-'), side('+')];
+  };
+  // 서식 번호 바꾸기: 첫 띄어쓰기는 같은 것으로, 나머지는 한 덩어리로
+  assert.deepEqual(t('내용이 포함된‘방침’(별표 제1호 서식)을 수립한다.', '내용이 포함된‘방침’(별지서식 제1호)을 수립한다.'),
+    ['내용이 [포함된‘방침’(별표] [제1호 서식)을] 수립한다.', '내용이 [포함된‘방침’(별지서식] [제1호)을] 수립한다.']);
+  assert.deepEqual(t('요구서(별표 제8호 서식) 및 청구서를 받은 날', '요구서(별지서식 제8호) 및 청구서를 받은 날'),
+    ['[요구서(별표] [제8호 서식)] 및 청구서를 받은 날', '[요구서(별지서식] [제8호)] 및 청구서를 받은 날']);
+  // 끼워 넣기만 있으면 앞뒤 낱말까지 밑줄(현행 열에도 표시가 남도록)
+  assert.deepEqual(t('부서별 책임자는 개인정보 정지하도록', '부서별 책임자는 정보주체로부터 개인정보 정지하도록'),
+    ['부서별 [책임자는 개인정보] 정지하도록', '부서별 [책임자는 정보주체로부터 개인정보] 정지하도록']);
+});
+
+test('신구조문대비표: 범위 묶기·제목 개정·조에 붙은 첫 항', async () => {
+  const cur = ['시험 규정', '제1조(목적) 이 규정은 시험을 정한다.', '제2조(처리정지) ① 정보주체는 공개된 파일의 처리정지를 요구할 수 있다.',
+    '1. 가', '2. 나', '3. 다', '② 둘째 항', '③ 셋째 항', '④ 넷째 항', '제3조(조치) 다음 조치를 한다.', '1. 하나', '2. 둘', '3. 셋'];
+  const rev = ['시험 규정', '제1조(목적) 이 규정은 시험을 정한다.', '제2조(처리정지 등) ① 정보주체는 등록 대상이 되는 파일의 처리정지를 요구할 수 있다.',
+    '1. 가', '2. 나', '3. 다', '② 둘째 항', '③ 셋째 항', '④ 넷째 항', '제3조(조치) 다음 조치를 한다.', '1. 하나', '2. 둘', '3. 셋', '4. 넷'];
+  const a = await makeDoc(cur); const b = await makeDoc(rev);
+  const ra = parseRule(a.paragraphs()); const rb = parseRule(b.paragraphs());
+  const rows = O.comparisonRows(ra, rb, compareRules(ra, rb).changes, opt);
+  const flat = rows.map((r) => [r.left.map(runsText), r.right.map(runsText)]);
+  assert.deepEqual(flat, [
+    [['제2조_(처리정지)_ ① 정보주체는 _공개된_ 파일의 처리정지를 요구할 수 있다.'], ['제2조_(처리정지 등)_ ① －－－－－ _등록 대상이 되는_ －－－ －－－－－ －－－ － －－.']],
+    [['1.~3. (생 략)'], ['1.~3. (현행과 같음)']],
+    [['②~④ (생 략)'], ['②~④ (현행과 같음)']],
+    [['제3조(조치)  (생 략)'], ['제3조(조치)  (현행과 같음)']],
+    [['1.~3. (생 략)'], ['1.~3. (현행과 같음)']],
+    [['<신  설>'], ['4. 넷']],
+  ]);
+  // 표: 2열, 머리줄 굵게, 맑은 고딕
+  const doc = buildDocument(O.comparisonBlocks(rb.title, rows), { margin: O.COMPARE_STYLE.margin });
+  const xml = serialize(doc.xml('Contents/header.xml'));
+  assert.match(xml, /face="맑은 고딕"/);
+  const sec = serialize(doc.sectionRoot('Contents/section0.xml'));
+  assert.match(sec, /colCnt="2"/);
+  assert.doesNotMatch(sec, /비 고/);
 });
 
 test('개정원문 태그: 넣기와 다시 실행해도 그대로', async () => {
@@ -155,7 +204,7 @@ test('용어 누락 점검과 번호 밀림 경고', async () => {
 test('산출물 문서 만들기(대비표·개정문·의결안)', async () => {
   const { ra, rb, pa, pb, cmp } = await load();
   const docs = [
-    buildDocument(O.comparisonBlocks(rb.title, O.comparisonRows(ra, rb, cmp.changes, opt)), { landscape: true }),
+    buildDocument(O.comparisonBlocks(rb.title, O.comparisonRows(ra, rb, cmp.changes, opt)), { margin: O.COMPARE_STYLE.margin }),
     buildDocument(O.amendmentBlocks(O.amendmentLines(ra, rb, cmp.changes, pa, pb, opt))),
     buildDocument(O.reasonBlocks({ title: rb.title, revisionDate: opt.revisionDate, reason: '○ 용어 정비', mainPoints: O.summarize(cmp.changes) })),
   ];
