@@ -375,22 +375,36 @@ function table(doc, b, pageWidth, para) {
   const widths = b.widths.map((w) => Math.floor((w / total) * width));
   const rowH = 282;
   const cellPara = (c) => (pb) => para({ font: c.font, size: c.size, ...pb });
-  const rows = b.rows.map((cells, r) => el('hp:tr', {}, cells.map((c, ci) => el('hp:tc', {
-    name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: c.fill ? doc.filledBorder(c.fill) : border,
-  }, [
-    el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
-      (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map(cellPara(c))),
-    el('hp:cellAddr', { colAddr: ci, rowAddr: r }),
-    el('hp:cellSpan', { colSpan: 1, rowSpan: 1 }),
-    el('hp:cellSz', { width: widths[ci], height: c.height || rowH }),
-    el('hp:cellMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
-  ]))));
+  // 셀 병합(rowSpan): 위에서 내려온 칸은 그 행에서 건너뛴다
+  const taken = [];
+  const rows = b.rows.map((cells, r) => {
+    let col = 0;
+    const tcs = cells.map((c) => {
+      while (taken[r]?.[col]) col++;
+      const ci = col;
+      const rs = c.rowSpan || 1;
+      for (let k = 1; k < rs; k++) (taken[r + k] = taken[r + k] || [])[ci] = true;
+      col++;
+      return el('hp:tc', {
+        name: '', header: r < (b.header || 0) ? 1 : 0, hasMargin: 0, protect: 0, editable: 0, dirty: 1, borderFillIDRef: c.fill ? doc.filledBorder(c.fill) : border,
+      }, [
+        el('hp:subList', { id: '', textDirection: 'HORIZONTAL', lineWrap: 'BREAK', vertAlign: c.valign || 'TOP', linkListIDRef: 0, linkListNextIDRef: 0, textWidth: 0, textHeight: 0, hasTextRef: 0, hasNumRef: 0 },
+          (c.paras || [{ runs: c.runs, align: c.align, bold: c.bold }]).map(cellPara(c))),
+        el('hp:cellAddr', { colAddr: ci, rowAddr: r }),
+        el('hp:cellSpan', { colSpan: 1, rowSpan: rs }),
+        el('hp:cellSz', { width: widths[ci], height: (c.height || rowH) * (c.height ? 1 : rs) }),
+        el('hp:cellMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
+      ]);
+    });
+    return el('hp:tr', {}, tcs);
+  });
   const tbl = el('hp:tbl', {
     id: newId(), zOrder: 0, numberingType: 'TABLE', textWrap: 'TOP_AND_BOTTOM', textFlow: 'BOTH_SIDES', lock: 0, dropcapstyle: 'None',
     pageBreak: 'CELL', repeatHeader: b.header ? 1 : 0, rowCnt: b.rows.length, colCnt: b.widths.length, cellSpacing: 0, borderFillIDRef: border, noAdjust: 0,
   }, [
     el('hp:sz', { width: widths.reduce((s, w) => s + w, 0), widthRelTo: 'ABSOLUTE', height: rowH * b.rows.length, heightRelTo: 'ABSOLUTE', protect: 0 }),
-    el('hp:pos', { treatAsChar: 1, affectLSpacing: 0, flowWithText: 1, allowOverlap: 0, holdAnchorAndSO: 0, vertRelTo: 'PARA', horzRelTo: 'COLUMN', vertAlign: 'TOP', horzAlign: 'LEFT', vertOffset: 0, horzOffset: 0 }),
+    // treatAsChar 0(글자처럼 취급 해제): 쪽을 넘어갈 때 셀 단위로 나뉜다(pageBreak CELL)
+    el('hp:pos', { treatAsChar: b.asChar === false ? 0 : 1, affectLSpacing: 0, flowWithText: 1, allowOverlap: 0, holdAnchorAndSO: 0, vertRelTo: 'PARA', horzRelTo: b.asChar === false ? 'PARA' : 'COLUMN', vertAlign: 'TOP', horzAlign: 'LEFT', vertOffset: 0, horzOffset: 0 }),
     el('hp:outMargin', { left: 0, right: 0, top: 0, bottom: 0 }),
     el('hp:inMargin', { left: 510, right: 510, top: 141, bottom: 141 }),
     ...rows,

@@ -299,7 +299,7 @@ export function charDiff(a, b) {
 
 // ---------------------------------------------------------------- 2. 신구조문대비표
 // 기존 결재 문서(DLMS 출력)의 모양을 따른다.
-//  - 2열(현   행 | 개 정 안), 항목(조·항·호·목) 하나가 표의 한 줄
+//  - 3열(조문 | 변경 전 | 변경 후), 조문 칸은 같은 조끼리 합침, 항목(조·항·호·목) 하나가 표의 한 줄
 //  - 바뀐 낱말에 밑줄(띄어쓰기 단위), 제목이 바뀌면 괄호까지 밑줄
 //  - 개정안 열의 바뀌지 않은 글자는 한글·전각 '－', 반각 '-', 띄어쓰기·마침표는 그대로
 //  - 안 바뀐 항목은 "1.~3. (생 략)" / "1.~3. (현행과 같음)"
@@ -405,8 +405,14 @@ export function comparisonRows(cur, rev, changes, options) {
   const curJo = new Map(cur.articles.map((a) => [a.key, a]));
   const revJo = new Map(rev.articles.map((a) => [a.key, a]));
   const rows = [];
-  const row = (left, right) => rows.push({ left: left.map(P), right: right.map(P) });
-  for (const k of joKeys) pair(curJo.get(k), revJo.get(k));
+  let jo = null; // 지금 쓰는 조(조문 칸)
+  const row = (left, right) => rows.push({ jo, left: left.map(P), right: right.map(P) });
+  for (const k of joKeys) {
+    const a = curJo.get(k); const b = revJo.get(k);
+    const n = b && !b.deleted ? b : a;
+    jo = { key: k, label: n.label, title: n.title ?? a?.title ?? null };
+    pair(a, b);
+  }
   return rows;
 
   function pair(a, b) {
@@ -488,20 +494,32 @@ const top = (n) => { let x = n; while (x.parent) x = x.parent; return x; };
 
 export const COMPARE_STYLE = {
   font: '맑은 고딕', size: 1200, // 표 글자
-  width: 47827, widths: [23915, 23912], headHeight: 1482,
-  indent: [-1888, -1890], // 내어쓰기(현행, 개정안)
+  width: 47827, widths: [6800, 20514, 20513], headHeight: 1482, // 조문 | 변경 전 | 변경 후
+  heads: ['조문', '변경 전', '변경 후'],
+  indent: [-1888, -1890], // 내어쓰기(변경 전, 변경 후)
   margin: { left: 5669, right: 5669, top: 4251, bottom: 4251, header: 4251, footer: 4251 },
 };
 
-/** 신구조문 대비표 표 블록(제목 줄 포함) */
+/**
+ * 신구조문 대비표 표 블록: 조문 | 변경 전 | 변경 후.
+ * 조문 칸은 같은 조의 줄을 세로로 합치고, 표는 글자처럼 취급하지 않아 쪽이 넘어가면 셀 단위로 나뉜다.
+ */
 export function comparisonTable(rows) {
   const S = COMPARE_STYLE;
   const headCell = (t) => ({ font: S.font, size: S.size, height: S.headHeight, valign: 'CENTER', paras: [{ runs: [{ text: t, bold: true }], align: 'CENTER' }] });
   const cell = (paras, indent) => ({ font: S.font, size: S.size, paras: paras.map((p) => ({ ...p, align: 'JUSTIFY', indent })) });
-  return {
-    type: 'table', width: S.width, widths: S.widths, header: 1,
-    rows: [[headCell('현   행'), headCell('개 정 안')], ...rows.map((r) => [cell(r.left, S.indent[0]), cell(r.right, S.indent[1])])],
-  };
+  const body = [];
+  rows.forEach((r, i) => {
+    const cells = [cell(r.left, S.indent[0]), cell(r.right, S.indent[1])];
+    const key = r.jo && r.jo.key;
+    if (!i || !r.jo || !rows[i - 1].jo || rows[i - 1].jo.key !== key) {
+      let n = 1; while (r.jo && rows[i + n] && rows[i + n].jo && rows[i + n].jo.key === key) n++;
+      const lines = r.jo ? [r.jo.label, ...(r.jo.title ? [`(${r.jo.title})`] : [])] : [''];
+      cells.unshift({ font: S.font, size: S.size, valign: 'CENTER', rowSpan: n, paras: lines.map((t) => ({ runs: [{ text: t }], align: 'CENTER' })) });
+    }
+    body.push(cells);
+  });
+  return { type: 'table', asChar: false, width: S.width, widths: S.widths, header: 1, rows: [S.heads.map(headCell), ...body] };
 }
 
 export const sectionHead = (text) => ({ type: 'p', runs: [{ text, bold: true }], size: 1500, font: '휴먼명조' });
@@ -676,7 +694,7 @@ export function approvalBlocks({ title, reason, changes, rows }) {
     blank,
     sectionHead('□ 개정 주요내용 요약'),
     {
-      type: 'table', width: 49488, widths: [11240, 38248], header: 1,
+      type: 'table', asChar: false, width: 49488, widths: [11240, 38248], header: 1,
       rows: [
         [gothic([{ runs: [{ text: '구 분', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 }), gothic([{ runs: [{ text: '내 용', bold: true }], align: 'CENTER' }], { fill: '#E0E5FA', height: 2331 })],
         ...summaryRows(changes).map((g) => [

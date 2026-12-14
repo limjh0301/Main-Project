@@ -151,7 +151,13 @@ test('신구조문대비표: 범위 묶기·제목 개정·조에 붙은 첫 항
   const xml = serialize(doc.xml('Contents/header.xml'));
   assert.match(xml, /face="맑은 고딕"/);
   const sec = serialize(doc.sectionRoot('Contents/section0.xml'));
-  assert.match(sec, /colCnt="2"/);
+  assert.match(sec, /colCnt="3"/);
+  assert.match(sec, /treatAsChar="0"/); // 글자처럼 취급 해제 → 쪽이 넘어가면 셀 단위로 나뉨
+  assert.match(sec, /pageBreak="CELL"/);
+  for (const h of ['조문', '변경 전', '변경 후']) assert.ok(sec.includes(`<hp:t>${h}</hp:t>`));
+  // 같은 조의 줄은 조문 칸을 세로로 합친다: 제2조 3줄, 제3조 3줄
+  assert.deepEqual([...sec.matchAll(/rowSpan="(\d+)"/g)].map((m) => m[1]).filter((n) => n !== '1'), ['3', '3']);
+  assert.ok(sec.includes('<hp:t>(처리정지 등)</hp:t>'));
   assert.doesNotMatch(sec, /비 고/);
 });
 

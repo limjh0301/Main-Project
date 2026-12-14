@@ -182,10 +182,12 @@ function render() {
 
   const rows = O.comparisonRows(state.cur.rule, state.rev.rule, state.changes, o);
   const cell = (ps) => ps.map((p) => `<p>${p.runs.map((r) => (r.style === 'u' ? `<u>${esc(r.text)}</u>` : esc(r.text))).join('')}</p>`).join('');
+  const span = (i) => { let n = 1; while (rows[i + n] && rows[i + n].jo.key === rows[i].jo.key) n++; return n; };
+  const joCell = (r, i) => (i && rows[i - 1].jo.key === r.jo.key ? '' : `<td class="jo" rowspan="${span(i)}">${esc(r.jo.label)}${r.jo.title ? `<br>(${esc(r.jo.title)})` : ''}</td>`);
   $('compareSheet').innerHTML = `<div class="sheet cmp"><p class="h">□ 신 ․ 구조문 대비표</p>
-    <table><colgroup><col style="width:50%"><col style="width:50%"></colgroup>
-    <thead><tr><th>현   행</th><th>개 정 안</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td></tr>`).join('')}</tbody></table></div>`;
+    <table><colgroup><col style="width:14%"><col style="width:43%"><col style="width:43%"></colgroup>
+    <thead><tr>${O.COMPARE_STYLE.heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr>${joCell(r, i)}<td>${cell(r.left)}</td><td>${cell(r.right)}</td></tr>`).join('')}</tbody></table></div>`;
 
   const lines = O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, o);
   $('amendSheet').innerHTML = `<div class="sheet narrow">${lines.map((l) => (l.kind === 'title' ? `<p class="t">${esc(l.text)}</p>` : l.kind === 'addenda-title' ? `<p class="c">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`)).join('')}</div>`;
