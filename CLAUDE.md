@@ -16,9 +16,16 @@ This document provides guidelines for AI assistants working with this codebase.
 
 ```
 Main-Project/
-├── .git/                 # Git version control
-└── CLAUDE.md            # This file - AI assistant guidelines
+├── CLAUDE.md                         # This file - AI assistant guidelines
+├── docs/                             # DLMS (regulation drafting editor) analysis reports
+└── tools/
+    └── dlms-resume/                  # Rebuild DLMS workspace zip from received HWP files
+        ├── Resume-DlmsWork.ps1       # Main script (Windows PowerShell 5.1+, UTF-8 BOM)
+        ├── run-resume.bat            # Double-click / drag-and-drop launcher
+        └── tests/Test-ResumeDlmsWork.ps1
 ```
+
+Test: `pwsh -File tools/dlms-resume/tests/Test-ResumeDlmsWork.ps1` (keep .ps1 files UTF-8 with BOM for PowerShell 5.1).
 
 *Structure will be updated as the project develops.*
 
