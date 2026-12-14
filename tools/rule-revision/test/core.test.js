@@ -98,11 +98,11 @@ test('신구조문대비표: 결재 문서와 같은 모양(한 항목이 한 �
   const flat = rows.map((r) => [r.left.map(runsText), r.right.map(runsText)]);
   assert.deepEqual(flat, [
     [['제1조(목적) 이 규정은 연구윤리 확립에 _기여함을_ 목적으로 한다.'], ['제1조(목적) － －－－ －－－－ －－－ _공헌함을_ －－－－ －－.']],
-    [['제2조(정의) 이 규정에서 "연구자"란 연구원의 직원을 말한다.'], ['<삭  제>']],
+    [['_제2조(정의) 이 규정에서 "연구자"란 연구원의 직원을 말한다._'], ['<삭  제>']],
     [['<본조신설>'], ['제2조의2(연구부정행위) 연구부정행위란 위조, 변조, 표절을 말한다.']],
     [['제3조(적용범위) ①  (생 략)'], ['제3조(적용범위) ①  (현행과 같음)']],
     [['1. (생 략)'], ['1. (현행과 같음)']],
-    [['2. 위촉연구원'], ['<삭  제>']],
+    [['_2. 위촉연구원_'], ['<삭  제>']],
     [['<신  설>'], ['3. 학생연구원']],
     [['② (생 략)'], ['② (현행과 같음)']],
     [['제4조(위원회) 위원회는 위원장을 포함한 _7명_ 이내로 구성한다.'], ['제4조(위원회) －－－－ －－－－ －－－ _9명_ －－－ －－－－.']],
@@ -260,7 +260,7 @@ test('결재용 태그: 날짜 없는 파란 태그 → 결재 뒤 날짜 넣기
   for (const n of walk(doc.header)) if (n.type === 'el' && n.name === 'hh:charPr' && attr(n, 'textColor') === '#0000FF') blue.add(attr(n, 'id'));
   const p1 = doc.paragraphs().find((p) => p.text.startsWith('제1조')).p;
   const blueText = kids(p1, 'hp:run').filter((r) => blue.has(attr(r, 'charPrIDRef'))).map((r) => paraText({ children: [r] })).join('|');
-  assert.equal(blueText, '공헌함을| <개정>');
+  assert.equal(blueText, '공헌함| <개정>');
   // 다시 넣어도 그대로, 날짜를 넣으면 태그에 날짜가 들어감
   const st2 = await analyze(a, d.bytes);
   assert.equal(st2.changes.length, st.changes.length);
@@ -286,4 +286,25 @@ test('결재 문서: 개정이유·요약·대비표·붙임', async () => {
   assert.deepEqual(sum[0].lines, ['◦ 제2조의2(연구부정행위) 신설']);
   assert.deepEqual(sum[2].lines, ['◦ 제2조(정의) 삭제']);
   await buildDocument(blocks, { margin: O.COMPARE_STYLE.margin }).save();
+});
+
+test('결재용 색칠: 바뀐 어구만, 지운 글은 표시 없음, 많이 바뀐 항은 전체', async () => {
+  const t = '내용이 포함된‘방침’(별지서식 제1호)을 수립';
+  assert.equal(t.slice(...O.snap(t, t.indexOf('지서식'), t.indexOf('제1') + 2)), '(별지서식 제1호)');
+  const cur = ['시험 규정', '제1조(목적) 이 규정은 내용이 포함된‘방침’(별표 제1호 서식)을 수립하여야 한다.', '제2조(위원) 위원은 원장이 지체 없이 위촉한다.',
+    '제3조(처리) 정보주체는 공개된 파일의 처리정지를 요구할 수 있다.'];
+  const rev = ['시험 규정', '제1조(목적) 이 규정은 내용이 포함된‘방침’(별지서식 제1호)을 수립하여야 한다.', '제2조(위원) 위원은 원장이 위촉한다.',
+    '제3조(처리) 정보주체는 등록 대상이 되는 파일의 처리의 정지를 요구하거나 동의를 철회할 수 있다.'];
+  const { analyze, produce } = await import('../src/pipeline.js');
+  const st = await analyze(await (await makeDoc(cur)).save(), await (await makeDoc(rev)).save());
+  const [d] = await produce(st, { tagStyle: 2, addHistory: false }, { only: ['tagged'] });
+  const doc = await HwpxDoc.open(d.bytes);
+  const blue = new Set();
+  for (const n of walk(doc.header)) if (n.type === 'el' && n.name === 'hh:charPr' && attr(n, 'textColor') === '#0000FF') blue.add(attr(n, 'id'));
+  const marked = doc.paragraphs().slice(1).map((p) => kids(p.p, 'hp:run').map((r) => { const x = paraText({ children: [r] }); return blue.has(attr(r, 'charPrIDRef')) ? `{${x}}` : x; }).join(''));
+  assert.deepEqual(marked, [
+    '제1조(목적) 이 규정은 내용이 포함된‘방침’{(별지서식 제1호)}을 수립하여야 한다.{ <개정>}',
+    '제2조(위원) 위원은 원장이 위촉한다.{ <개정>}',
+    '제3조(처리) {정보주체는 등록 대상이 되는 파일의 처리의 정지를 요구하거나 동의를 철회할 수 있다.}{ <개정>}',
+  ]);
 });

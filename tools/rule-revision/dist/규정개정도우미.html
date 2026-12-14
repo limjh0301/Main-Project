@@ -1595,27 +1595,63 @@ function paintChanges(doc, paras, changes) {
     } else if (c.kind === '제목개정' && c.rev.title) {
       const d = tokenDiff(c.cur.title || '', c.rev.title);
       const t = paras[c.rev.paras[0]].text;
-      paint([c.rev.paras[0]], d, Math.max(0, t.indexOf(c.rev.label)) + c.rev.label.length);
+      paint([c.rev.paras[0]], d, Math.max(0, t.indexOf(c.rev.label)) + c.rev.label.length, { whole: false });
     }
   }
 
-  // 바뀐 낱말(+)을 문단 글에서 차례로 찾아 칠한다
-  function paint(pidx, ops, start) {
-    const ranges = new Map();
-    let k = 0; let pos = start; let lastPlus = null;
-    for (const op of ops) {
-      if (op.op === '-' || !isWord(op.t)) continue;
+  // 바뀐 어구를 문단 글에서 찾아 칠한다(지운 글은 표시하지 않음 — 신구대비표에만 나온다).
+  // 바뀐 덩어리마다 앞뒤 같은 글자를 떼고 칠하고, 항 글의 30%를 넘게 바뀌었으면 항 전체를 칠한다.
+  function paint(pidx, ops, start, { whole = true } = {}) {
+    // 개정안 쪽 낱말 위치
+    const loc = [];
+    let k = 0; let pos = start;
+    ops.forEach((op, i) => {
+      if (op.op === '-' || !isWord(op.t)) return;
       let at = -1;
-      while (k < pidx.length) { at = paras[pidx[k]].text.indexOf(op.t, pos); if (at >= 0) break; k++; pos = 0; lastPlus = null; }
-      if (at < 0) break;
-      const t = paras[pidx[k]].text;
-      if (op.op === '+') {
-        if (!ranges.has(k)) ranges.set(k, []);
-        const list = ranges.get(k);
-        if (lastPlus && /^\s*$/.test(t.slice(lastPlus[1], at))) lastPlus[1] = at + op.t.length;
-        else { lastPlus = [at, at + op.t.length]; list.push(lastPlus); }
-      } else lastPlus = null;
+      while (k < pidx.length) { at = paras[pidx[k]].text.indexOf(op.t, pos); if (at >= 0) break; k++; pos = 0; }
+      if (at < 0) { k = pidx.length; return; }
+      loc[i] = { k, at, end: at + op.t.length };
       pos = at + op.t.length;
+    });
+    const found = loc.filter(Boolean);
+    if (!found.length) return;
+    const ranges = new Map();
+    const add = (kk, a, b) => { if (!ranges.has(kk)) ranges.set(kk, []); ranges.get(kk).push([a, b]); };
+    let changed = 0;
+    for (let i = 0; i < ops.length;) {
+      if (ops[i].op === '=') { i++; continue; }
+      let j = i;
+      while (j < ops.length && (ops[j].op !== '=' || (!isWord(ops[j].t) && j + 1 < ops.length && ops[j + 1].op !== '='))) j++;
+      const part = ops.slice(i, j).map((op, n) => ({ ...op, i: i + n }));
+      i = j;
+      const newSide = part.filter((op) => op.op !== '-');
+      const oldStr = part.filter((op) => op.op !== '+').map((op) => op.t).join('');
+      const newStr = newSide.map((op) => op.t).join('');
+      // newStr 글자 → 문단 위치
+      const map = []; let kk = null; let last = null;
+      for (const op of newSide) {
+        const l = loc[op.i];
+        if (l) { if (kk === null) kk = l.k; if (l.k !== kk) { kk = -1; break; } for (let c = 0; c < op.t.length; c++) map.push(l.at + c); last = l.end; } else for (let c = 0; c < op.t.length; c++) map.push(last ?? -1);
+      }
+      if (kk === null || kk < 0 || map.length !== newStr.length) continue;
+      let p = 0; while (p < oldStr.length && p < newStr.length && oldStr[p] === newStr[p]) p++;
+      let q = 0; while (q < oldStr.length - p && q < newStr.length - p && oldStr[oldStr.length - 1 - q] === newStr[newStr.length - 1 - q]) q++;
+      while (p < newStr.length - q && /\s/.test(newStr[p])) p++;
+      while (newStr.length - q > p && /\s/.test(newStr[newStr.length - q - 1])) q++;
+      if (p >= newStr.length - q) continue; // 지우기만 함
+      const t = paras[pidx[kk]].text;
+      const [a, b] = snap(t, map[p], map[newStr.length - q - 1] + 1);
+      if (a < 0 || b <= a) continue;
+      add(kk, a, b);
+      changed += t.slice(a, b).replace(/\s/g, '').length;
+    }
+    const total = found.reduce((n, l) => n + (l.end - l.at), 0);
+    if (whole && changed > total * 0.3) {
+      ranges.clear();
+      for (const l of found) {
+        const r = ranges.get(l.k);
+        if (r) r[0][1] = l.end; else ranges.set(l.k, [[l.at, l.end]]);
+      }
     }
     for (const [k2, list] of ranges) colorRanges(doc, paras[pidx[k2]].p, list, BLUE);
   }
@@ -1631,6 +1667,19 @@ function paintChanges(doc, paras, changes) {
 }
 
 const short = (t) => (stripTags(t).trim().slice(0, 18) + (t.length > 18 ? '…' : ''));
+
+// 칠할 범위를 낱말 경계로 넓힌다: "별지서식 제1"(낱말 중간) → "(별지서식 제1호)", 끝의 조사는 뺀다
+const OPEN = '(［[「『<{‘“\'"';
+const CLOSE = ')］]」』>}’”\'"';
+const JOSA = /(으로|에서|에게|부터|까지|을|를|이|가|은|는|에|의|로|와|과|도|만)$/;
+function snap(t, a, b) {
+  const a0 = a; const b0 = b;
+  while (a > 0 && !/\s/.test(t[a - 1]) && !OPEN.includes(t[a - 1]) && !CLOSE.includes(t[a - 1])) a--;
+  while (b < t.length && !/\s/.test(t[b]) && !CLOSE.includes(t[b]) && !OPEN.includes(t[b])) b++;
+  if (b > b0) { const m = JOSA.exec(t.slice(b0, b)); if (m && b - m[0].length >= b0) b -= m[0].length; }
+  if (t[a - 1] === '(' && t[b] === ')' && !t.slice(a, b).includes(')')) { a--; b++; }
+  return [Math.min(a, a0), Math.max(b, b0)];
+}
 
 /** 기존 연혁 줄 모양을 따라 새 줄을 만든다: "개정 2020. 7. 24" → "개정 2025. 12. 11" */
 function historyLine(sample, date) {
@@ -1670,6 +1719,7 @@ function charDiff(a, b) {
 //  - 개정안 열의 바뀌지 않은 글자는 한글·전각 '－', 반각 '-', 띄어쓰기·마침표는 그대로
 //  - 안 바뀐 항목은 "1.~3. (생 략)" / "1.~3. (현행과 같음)"
 //  - 신설은 "<신  설>"/"<본조신설>", 새 글에는 밑줄을 긋지 않는다
+//  - 삭제는 현행 칸의 지운 글에 밑줄, 개정안 칸에 "<삭  제>"
 
 /** 개정안 열의 바뀌지 않은 글자를 줄표로 */
 function hyphen(s) {
@@ -1775,7 +1825,7 @@ function comparisonRows(cur, rev, changes, options) {
 
   function pair(a, b) {
     if (!a || (a.deleted && b && !b.deleted)) { row([[{ text: b.level === 'jo' ? '<본조신설>' : '<신  설>' }]], plainLines(b)); return; }
-    if (!b || (b.deleted && !a.deleted)) { row(plainLines(a), [[{ text: '<삭  제>' }]]); return; }
+    if (!b || (b.deleted && !a.deleted)) { row(plainLines(a, 'u'), [[{ text: '<삭  제>' }]]); return; }
     const kinds = new Set([...(kindsOf.get(a) || []), ...(kindsOf.get(b) || [])]);
     const head = (n) => {
       if (n.level !== 'jo') return [{ text: n.label }];
@@ -1841,10 +1891,10 @@ function comparisonRows(cur, rev, changes, options) {
 const inlineFirst = (n) => n.children[0] && n.children[0].level === 'hang' && n.children[0].paras[0] === n.paras[0];
 
 // 신설·삭제 항목의 글(문단마다 한 줄, 조 줄에 붙은 첫 항은 합친다)
-function plainLines(n) {
+function plainLines(n, style) {
   const lines = fullLines(n).map((l) => l.text);
   if (n.level === 'jo' && !cmpText(n) && inlineFirst(n) && lines.length > 1) lines.splice(0, 2, `${lines[0]} ${lines[1]}`);
-  return lines.map((t) => [{ text: t }]);
+  return lines.map((t) => [{ text: t, style }]);
 }
 
 const P = (runs) => ({ runs: runs.filter((r) => r.text !== '') });
@@ -2059,7 +2109,7 @@ function approvalBlocks({ title, reason, changes, rows }) {
 
 
 
-return { location, paraText, tokenize, wordDiff, DEFAULT_OPTIONS, eulReul, ro, BLUE, applyTags, isDraft, historyLine, charDiff, hyphen, tokenDiff, comparisonRows, COMPARE_STYLE, comparisonTable, sectionHead, comparisonBlocks, amendmentLines, amendmentBlocks, summarize, reasonBlocks, reasonLines, summaryRows, approvalBlocks };
+return { location, paraText, tokenize, wordDiff, DEFAULT_OPTIONS, eulReul, ro, BLUE, applyTags, isDraft, snap, historyLine, charDiff, hyphen, tokenDiff, comparisonRows, COMPARE_STYLE, comparisonTable, sectionHead, comparisonBlocks, amendmentLines, amendmentBlocks, summarize, reasonBlocks, reasonLines, summaryRows, approvalBlocks };
 })();
 
 __m["src/pipeline.js"] = (() => {
