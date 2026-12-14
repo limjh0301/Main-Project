@@ -46,7 +46,7 @@ function setupDrop(id, which) {
     if (!f) return;
     box.classList.remove('ok', 'bad');
     box.querySelector('.file').textContent = f.name;
-    if (/\.hwp$/i.test(f.name)) return fail(box, which, 'HWP 파일입니다. 한글에서 HWPX(한글 표준 문서)로 저장해서 넣어 주세요.');
+    if (/\.hwp$/i.test(f.name)) return fail(box, which, 'HWP 파일입니다. 한글에서 HWPX로 저장해서 넣어 주세요.');
     files[which] = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
     box.classList.add('ok');
     run();
@@ -60,7 +60,14 @@ function fail(box, which, msg) {
   files[which] = null;
   box.classList.add('bad');
   box.querySelector('.file').textContent = msg;
-  $('results').hidden = true;
+  showResults(false);
+}
+
+function showResults(on) {
+  $('results').hidden = !on;
+  $('intro').hidden = on;
+  $('dl-all').disabled = !on;
+  for (const b of document.querySelectorAll('[data-dl]')) b.disabled = !on;
 }
 
 async function run() {
@@ -69,7 +76,7 @@ async function run() {
     state = await analyze(files.cur.bytes, files.rev.bytes);
   } catch (e) {
     toast(e instanceof HwpBinaryError ? e.message : `파일을 읽지 못했습니다: ${e.message}`);
-    $('results').hidden = true;
+    showResults(false);
     return;
   }
   mainPointsTouched = false;
@@ -80,50 +87,50 @@ async function run() {
 function render() {
   const opt = readSettings();
   const { changes } = state;
-  $('results').hidden = false;
+  showResults(true);
 
   const count = {};
   for (const c of changes) count[c.kind] = (count[c.kind] || 0) + 1;
-  $('summary').innerHTML = changes.length
-    ? `<span class="pill">${esc(state.rev.rule.title || '(제목 없음)')}</span>` + Object.entries(count).map(([k, n]) => `<span class="pill ${k}">${k} ${n}</span>`).join('')
-    : '<span class="pill">바뀐 곳이 없습니다. 개정안 파일을 확인하세요.</span>';
+  $('ruleTitle').textContent = state.rev.rule.title || state.cur.rule.title || '제목 없는 규정';
+  $('counts').innerHTML = changes.length
+    ? Object.entries(count).map(([k, n]) => `<span><i class="dot ${k}"></i>${k} ${n}</span>`).join('')
+    : '<span>바뀐 곳 없음</span>';
 
-  $('pane-changes').innerHTML = changes.map(changeCard).join('') || '<p class="empty">바뀐 곳이 없습니다.</p>';
+  $('pane-changes').innerHTML = changes.length
+    ? `<div class="changes">${changes.map(changeCard).join('')}</div>`
+    : '<p class="empty">바뀐 곳이 없습니다. 개정안 파일이 맞는지 확인하세요.</p>';
 
   const nCheck = state.warnings.length + state.terms.length;
-  $('checkBadge').hidden = !nCheck; $('checkBadge').textContent = nCheck;
-  $('warnings').innerHTML = state.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  $('checkCount').textContent = nCheck ? ` ${nCheck}` : '';
+  $('warnSection').hidden = !state.warnings.length;
+  $('warnings').innerHTML = state.warnings.map((w) => `<div class="note">${icon('alert')}<span>${esc(w)}</span></div>`).join('');
   $('terms').innerHTML = state.terms.length ? state.terms.map((t) => `<div class="term">
-      <b>“${esc(t.from)}” → “${esc(t.to)}”</b> <span class="hint">(${esc(t.where.join(', '))}에서 바꿈)</span>
-      <div>개정안에 “${esc(t.from)}”이(가) 남아 있는 곳:</div>
-      <ul>${t.remaining.map((r) => `<li><b>${esc(r.loc)}</b> ${hl(r.text, t.from)}</li>`).join('')}</ul></div>`).join('')
-    : '<p class="empty">찾은 누락이 없습니다.</p>';
+      <div><b>“${esc(t.from)}” → “${esc(t.to)}”</b> <span class="where">${esc(t.where.join(', '))}에서 바꿈</span></div>
+      <ul>${t.remaining.map((r) => `<li><b>${esc(r.loc)}</b>${hl(r.text, t.from)}</li>`).join('')}</ul></div>`).join('')
+    : '<p class="empty">남아 있는 옛 용어가 없습니다.</p>';
 
   const rows = O.comparisonRows(state.cur.rule, state.rev.rule, changes, opt);
   const cell = (ps) => ps.map((p) => p.runs.map((r) => (r.style === 'u' ? `<u>${esc(r.text)}</u>` : esc(r.text))).join('')).join('\n');
-  $('pane-compare').innerHTML = `<p class="c" style="text-align:center;font-weight:bold">신 ․ 구조문 대비표</p><p>[${esc(state.rev.rule.title)}]</p>
-    <table class="cmp"><colgroup><col style="width:44%"><col style="width:44%"><col></colgroup>
-    <tr><th>현   행</th><th>개 정 안</th><th>비 고</th></tr>
-    ${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td><td></td></tr>`).join('')}</table>`;
+  $('pane-compare').innerHTML = `<div class="sheet"><p class="t">신 ․ 구조문 대비표</p><p class="s">[${esc(state.rev.rule.title)}]</p>
+    <table><colgroup><col style="width:44%"><col style="width:44%"><col></colgroup>
+    <thead><tr><th>현행</th><th>개정안</th><th>비고</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${cell(r.left)}</td><td>${cell(r.right)}</td><td></td></tr>`).join('')}</tbody></table></div>`;
 
   const lines = O.amendmentLines(state.cur.rule, state.rev.rule, changes, state.cur.paras, state.rev.paras, opt);
-  $('pane-amend').innerHTML = `<div class="doc">${lines.map((l) => (l.kind === 'title' || l.kind === 'addenda-title' ? `<div class="c">${esc(l.text)}</div>` : `<div>${esc(l.text)}</div>`)).join('')}</div>`;
+  $('pane-amend').innerHTML = `<div class="sheet narrow">${lines.map((l) => (l.kind === 'title' ? `<p class="t">${esc(l.text)}</p>` : l.kind === 'addenda-title' ? `<p class="c">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`)).join('')}</div>`;
 
   if (!mainPointsTouched) $('mainPoints').value = O.summarize(changes).join('\n');
 
   const base = baseName(state.rev.rule.title || state.cur.rule.title, opt.revisionDate);
-  $('downloads').innerHTML = `<button class="btn primary" id="dl-all">모두 내려받기 (ZIP)</button>`
-    + OUTPUT_KINDS.map((k) => `<button class="btn" data-dl="${k.id}" title="${esc(`${base}_${k.name}.hwpx`)}">${k.label}</button>`).join('');
-  $('dl-all').onclick = () => download(null);
-  for (const b of document.querySelectorAll('[data-dl]')) b.onclick = () => download([b.dataset.dl]);
+  for (const b of document.querySelectorAll('[data-dl]')) b.title = `${base}_${OUTPUT_KINDS.find((k) => k.id === b.dataset.dl).name}.hwpx`;
   $('log').textContent = '';
 }
 
 function changeCard(c) {
   let left = ''; let right = '';
   const lines = (n) => fullLines(n).map((l) => esc(l.text)).join('\n');
-  if (c.kind === '삭제') { left = `<del>${lines(c.cur)}</del>`; right = c.rev ? esc(norm(c.rev.text) || '삭제') : '<span class="empty">(통째로 빠짐 → 번호를 남기고 삭제 표시)</span>'; }
-  else if (c.kind === '신설' || c.kind === '본조신설') { left = c.cur ? esc(norm(c.cur.text)) : '<span class="empty">(없음)</span>'; right = `<ins>${lines(c.rev)}</ins>`; }
+  if (c.kind === '삭제') { left = `<del>${lines(c.cur)}</del>`; right = c.rev ? esc(norm(c.rev.text) || '삭제') : '<span class="empty">통째로 빠져 있어 번호를 남기고 삭제로 표시합니다</span>'; }
+  else if (c.kind === '신설' || c.kind === '본조신설') { left = c.cur ? esc(norm(c.cur.text)) : '<span class="empty">없음</span>'; right = `<ins>${lines(c.rev)}</ins>`; }
   else {
     const a = c.kind === '제목개정' ? norm(c.cur.title || '') : cmpText(c.cur);
     const b = c.kind === '제목개정' ? norm(c.rev.title || '') : cmpText(c.rev);
@@ -132,8 +139,12 @@ function changeCard(c) {
     right = d.filter((s) => s.op !== '-').map((s) => (s.op === '+' ? `<ins>${esc(s.text)}</ins>` : esc(s.text))).join('');
     if (c.kind === '제목개정') { left = `(${left})`; right = `(${right})`; }
   }
-  return `<div class="change"><div class="head"><span class="pill ${c.kind}">${c.kind}</span><span class="loc">${esc(c.loc)}</span></div>
-    <div class="body"><div><span class="lab">현행</span>${left}</div><div><span class="lab">개정안</span>${right}</div></div></div>`;
+  return `<article class="change"><header><span class="loc">${esc(c.loc)}</span><span class="kind"><i class="dot ${c.kind}"></i>${c.kind}</span></header>
+    <div class="body"><div><span class="lab">현행</span>${left}</div><div><span class="lab">개정안</span>${right}</div></div></article>`;
+}
+
+function icon(name) {
+  return `<svg class="i"><use href="#i-${name}"/></svg>`;
 }
 
 function hl(text, word) {
@@ -145,7 +156,7 @@ function search() {
   if (!state || !w) { $('qres').innerHTML = ''; return; }
   const part = (rule, name) => {
     const r = searchRule(rule, w);
-    return `<h4>${name} (${r.length}곳)</h4>` + (r.length ? `<ul>${r.map((x) => `<li><b>${esc(x.loc)}</b> ${hl(x.text, w)}</li>`).join('')}</ul>` : '<p class="empty">없음</p>');
+    return `<h4>${name} <span>${r.length}곳</span></h4>` + (r.length ? `<ul>${r.map((x) => `<li><b>${esc(x.loc)}</b>${hl(x.text, w)}</li>`).join('')}</ul>` : '');
   };
   $('qres').innerHTML = part(state.rev.rule, '개정안') + part(state.cur.rule, '현행');
 }
@@ -153,11 +164,12 @@ function search() {
 // ---------------------------------------------------------------- 내려받기
 async function download(only) {
   const opt = readSettings();
-  if (!opt.revisionDate) { toast('개정일을 넣어 주세요.'); $('revisionDate').focus(); return; }
+  if (!state) return;
+  if (!opt.revisionDate) { toast('개정일을 넣어 주세요'); $('revisionDate').focus(); return; }
   const mainPoints = $('mainPoints').value.split('\n').filter((l) => l.trim());
   const out = await produce(state, opt, { reason: $('reason').value, mainPoints, only });
   const tagged = out.find((f) => f.id === 'tagged');
-  $('log').textContent = tagged ? `개정원문에 넣은 것: ${tagged.log.length ? tagged.log.join(' · ') : '없음(이미 같은 날짜 태그가 있음)'}` : '';
+  $('log').textContent = tagged ? `개정원문에 넣은 태그 ${tagged.log.length}개${tagged.log.length ? `: ${tagged.log.join(' · ')}` : ' (같은 날짜 태그가 이미 있음)'}` : '';
   if (out.length === 1) save(out[0].name, out[0].bytes);
   else save(`${baseName(state.rev.rule.title, opt.revisionDate)}_개정산출물.zip`, await bundle(out));
 }
@@ -168,7 +180,7 @@ function save(name, bytes) {
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  toast(`${name} 저장`);
+  toast(`${name} 저장함`);
 }
 
 let toastTimer;
@@ -179,6 +191,9 @@ function toast(msg) {
 
 // ---------------------------------------------------------------- 시작
 loadSettings();
+$('outputs').innerHTML = OUTPUT_KINDS.map((k) => `<button class="btn" data-dl="${k.id}" disabled>${icon('file')}<span>${k.label}</span><small>HWPX</small></button>`).join('');
+$('dl-all').addEventListener('click', () => download(null));
+for (const b of document.querySelectorAll('[data-dl]')) b.addEventListener('click', () => download([b.dataset.dl]));
 setupDrop('drop-cur', 'cur');
 setupDrop('drop-rev', 'rev');
 for (const k of SETTINGS) $(k).addEventListener('change', () => { readSettings(); if (state) render(); });
