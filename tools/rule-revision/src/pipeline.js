@@ -51,7 +51,7 @@ export async function produce(state, options, { reason = '', mainPoints = null, 
   if (want('tagged')) {
     const doc = await HwpxDoc.open(rev.bytes);
     const paras = doc.paragraphs();
-    const log = O.applyTags(doc, paras, parseRule(paras), changes, options);
+    const log = O.applyTags(doc, paras, parseRule(paras), changes, options, cur.rule);
     out.push({ id: 'tagged', name: `${base}_${O.isDraft(options) ? '개정안전문' : '규정원본'}.hwpx`, bytes: await doc.save(), log });
   }
   if (want('compare')) {

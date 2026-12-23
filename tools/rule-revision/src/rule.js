@@ -33,17 +33,17 @@ export function parseRule(paras) {
     const raw = p.text.replace(/\r/g, '');
     const t = raw.trim();
     if (p.hasTable && !t) {
-      if (block) block.paras.push(idx);
+      if (block) { block.paras.push(idx); block.lines.push(''); }
       else if (last) last.tables = [...(last.tables || []), idx];
       return;
     }
     if (!t) return;
 
-    if (RE.appendix.test(t)) { zone = 'appendix'; block = { kind: 'appendix', title: t, paras: [idx] }; rule.appendices.push(block); last = null; return; }
+    if (RE.appendix.test(t)) { zone = 'appendix'; block = { kind: 'appendix', title: t, paras: [idx], lines: [t] }; rule.appendices.push(block); last = null; return; }
     if (RE.addenda.test(t) && /^[[<(【]?\s*부\s*칙\s*[\]>)】]?\s*(<.*>|\(.*\))?\s*$/.test(t)) {
-      zone = 'addenda'; block = { kind: 'addenda', title: t, paras: [idx] }; rule.addenda.push(block); last = null; return;
+      zone = 'addenda'; block = { kind: 'addenda', title: t, paras: [idx], lines: [t] }; rule.addenda.push(block); last = null; return;
     }
-    if (zone === 'addenda' || zone === 'appendix') { block.paras.push(idx); return; }
+    if (zone === 'addenda' || zone === 'appendix') { block.paras.push(idx); block.lines.push(t); return; }
 
     if (zone === 'front') {
       if (HISTORY_RE.test(t)) { rule.history.push({ idx, text: t }); return; }

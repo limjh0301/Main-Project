@@ -20,10 +20,10 @@ const TITLES = { setup: '파일·설정', changes: '바뀐 곳', check: '점검'
 const WORK_VIEWS = ['setup', 'changes', 'check', 'compare', 'amend', 'tagged', 'reason'];
 
 // ---------------------------------------------------------------- 설정
-const SETTINGS = ['revisionDate', 'enforceDate', 'docKind', 'tagStyle', 'hangBase', 'makeHyphen', 'tagBlue', 'addHistory'];
+const SETTINGS = ['revisionDate', 'enforceDate', 'docKind', 'tagStyle', 'hangBase', 'makeHyphen', 'tagBlue', 'addHistory', 'addAddenda'];
 const KEY = 'rule-revision-settings';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const DEFAULTS = { revisionDate: '', enforceDate: '', docKind: '규정', tagStyle: '0', hangBase: true, makeHyphen: true, tagBlue: false, addHistory: true };
+const DEFAULTS = { revisionDate: '', enforceDate: '', docKind: '규정', tagStyle: '0', hangBase: true, makeHyphen: true, tagBlue: false, addHistory: true, addAddenda: true };
 
 function applySettings(s) {
   for (const k of SETTINGS) { const e = $(k); if (e.type === 'checkbox') e.checked = !!s[k]; else e.value = s[k] ?? ''; }
@@ -37,7 +37,7 @@ function options() {
   const s = formSettings();
   return {
     revisionDate: s.revisionDate || null, enforceDate: s.enforceDate || null, docKind: s.docKind, tagStyle: Number(s.tagStyle),
-    hangBase: s.hangBase, makeHyphen: s.makeHyphen, tagColor: s.tagBlue ? '#0000FF' : null, addHistory: s.addHistory,
+    hangBase: s.hangBase, makeHyphen: s.makeHyphen, tagColor: s.tagBlue ? '#0000FF' : null, addHistory: s.addHistory, addAddenda: s.addAddenda,
   };
 }
 function loadDefaults() {

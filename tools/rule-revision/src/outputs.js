@@ -2,6 +2,7 @@
 import { tag, draftTag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
 import { cmpText, ownText, fullLines, lastPara, keyCompare, location } from './rule.js';
 import { hunks, wordDiff, tokenize } from './compare.js';
+import { attr, setAttr } from './xml.js';
 import { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText, colorRanges } from './hwpx.js';
 
 export const DEFAULT_OPTIONS = {
@@ -13,6 +14,7 @@ export const DEFAULT_OPTIONS = {
   makeHyphen: true, // 신구대비표 개정안 열에서 바뀌지 않은 글자를 －로
   tagColor: null, // 새 태그 글자색(예: '#0000FF'), null이면 본문과 같게
   addHistory: true, // 규정 머리의 연혁에 "개정 날짜" 줄 추가
+  addAddenda: true, // 개정안에 새 부칙이 없으면 개정원문에 부칙 추가
 };
 
 const INDENT = { jo: '', hang: '', ho: ' ', mok: '  ', se: '   ' };
@@ -39,9 +41,10 @@ export const BLUE = '#0000FF';
  * 개정안 HWPX에 개정 태그와 연혁을 넣는다(문서 객체를 직접 고침).
  * paras: doc.paragraphs() 결과(parseRule에 넣은 것과 같은 배열)
  * tagStyle 2(결재용): 날짜 없는 태그(<개정>, [본조신설] …)를 파란 글씨로 넣고, 바뀐 글도 파랗게 칠한다.
+ * cur: 현행 규정(parseRule 결과). 주면 새 부칙이 있는지 견주어 없을 때 부칙을 넣는다.
  * 반환: 넣은 내용 목록(미리보기용)
  */
-export function applyTags(doc, paras, rule, changes, options) {
+export function applyTags(doc, paras, rule, changes, options, cur = null) {
   const o = { ...DEFAULT_OPTIONS, ...options };
   const draft = isDraft(o);
   const date = o.revisionDate;
@@ -126,8 +129,42 @@ export function applyTags(doc, paras, rule, changes, options) {
       log.unshift(`연혁: ${line.trim()}`);
     }
   }
+  if (cur) addenda();
   return log;
 
+  function addenda() {
+    const fresh = freshAddenda(cur, rule);
+    if (fresh.length) {
+      if (draft) for (const b of fresh) for (const i of b.paras.slice(0, ownLines(b).length)) colorRanges(doc, paras[i].p, [[0, paras[i].text.length]], color);
+      return;
+    }
+    if (!o.addAddenda) return;
+    const sample = rule.addenda[rule.addenda.length - 1];
+    const text = newAddenda(cur, rule, o, draft && !date ? draftDate() : date);
+    let at; let styles; let blank = true;
+    if (sample) {
+      // 직전 부칙 바로 뒤(별표 앞)에, 문단 모양은 직전 부칙의 같은 줄을 따라
+      const own = sample.paras.slice(0, ownLines(sample).length);
+      at = own[own.length - 1];
+      styles = text.map((_, i) => paras[own[Math.min(i, own.length - 1)]].p);
+      blank = own[0] > 0 && !paras[own[0] - 1].text.trim();
+    } else {
+      const jo = rule.articles[rule.articles.length - 1];
+      if (!jo) return;
+      const tables = rule.all.flatMap((n) => n.tables || []);
+      at = Math.max(lastPara(jo), ...tables);
+      styles = text.map(() => paras[lastPara(jo)].p);
+    }
+    const root = doc.sectionRoot(paras[at].section);
+    let p = paras[at].p;
+    if (blank) p = insertParaAfter(root, p, '', lastCharPr(styles[styles.length - 1]));
+    text.forEach((t, i) => {
+      p = insertParaAfter(root, p, t, tagCharPr(styles[i]));
+      setAttr(p, 'paraPrIDRef', !sample && i === 0 ? doc.paraPr(attr(styles[i], 'paraPrIDRef'), { align: 'CENTER' }) : attr(styles[i], 'paraPrIDRef'));
+      setAttr(p, 'styleIDRef', attr(styles[i], 'styleIDRef'));
+    });
+    log.push(`부칙: ${text.map((t) => t.trim()).join(' / ')}`);
+  }
   function datePending() {
     const RE = /<\s*(개정|신설|삭제)\s*>|\[\s*(본조신설|제목개정|전문개정)\s*\]/g;
     for (const x of paras) {
@@ -140,13 +177,13 @@ export function applyTags(doc, paras, rule, changes, options) {
       }
       x.text = paraText(x.p);
     }
-    for (const h of rule.history) {
+    for (const h of [...rule.history, ...rule.addenda.map((b) => ({ idx: b.paras[0] }))]) {
       const x = paras[h.idx];
       const m = /\d{4}\s*\.\s*\d{1,2}\s*\.\s*00\.?/.exec(x.text);
       if (!m) continue;
       const line = historyLine(x.text, date);
       const from = x.text.trim();
-      if (replaceInPara(x.p, from, line.trim())) { log.push(`연혁: ${from} → ${line.trim()}`); x.text = paraText(x.p); h.text = x.text; }
+      if (replaceInPara(x.p, from, line.trim())) { log.push(`${rule.history.includes(h) ? '연혁' : '부칙'}: ${from} → ${line.trim()}`); x.text = paraText(x.p); h.text = x.text; }
     }
   }
   function tagCharPr(p) { return color ? doc.charPr(lastCharPr(p), { color }) : lastCharPr(p); }
@@ -603,14 +640,53 @@ export function amendmentLines(cur, rev, changes, paras, revParas, options) {
   }
   // 부칙: 개정안에 새로 생긴 부칙을 쓰고, 없으면 시행일 문장을 만든다
   out.push({ kind: 'addenda-title', text: '부      칙' });
-  const curTitles = new Set(cur.addenda.map((a) => norm(paras[a.paras[0]].text)));
-  const fresh = rev.addenda.filter((a) => !curTitles.has(norm(revParas[a.paras[0]].text)));
-  if (fresh.length) {
-    for (const i of fresh[fresh.length - 1].paras.slice(1)) out.push({ kind: 'addenda', text: stripTags(revParas[i].text).trim() });
-  } else {
-    out.push({ kind: 'addenda', text: `이 ${o.docKind}${o.docKind.endsWith('칙') ? '은' : '은'} ${o.enforceDate ? `${fmtKoreanDate(o.enforceDate)}부터` : '공포한 날부터'} 시행한다.` });
-  }
+  const fresh = freshAddenda(cur, rev);
+  const body = fresh.length ? ownLines(fresh[fresh.length - 1]).slice(1) : addendaBody(cur, rev, o);
+  for (const t of body) out.push({ kind: 'addenda', text: stripTags(t).trim() });
   return out;
+}
+
+// ---------------------------------------------------------------- 부칙
+/** 부칙 블록에서 부칙 글만(뒤에 이어진 표나 꺾쇠 없는 "별표 1" 제목부터는 부칙이 아님) */
+function ownLines(b) {
+  const end = b.lines.findIndex((t, i) => i > 0 && (!t || (/^(별\s*표|별\s*지|별\s*첨|서\s*식|붙\s*임)(\s|제|\d|$)/.test(t) && !/다\.?$/.test(t))));
+  return end < 0 ? b.lines : b.lines.slice(0, end);
+}
+
+/**
+ * 개정안에 새로 생긴 부칙. 제목(날짜 포함)으로 견주고, 제목이 모두 "부칙"뿐이면 개수가 늘었을 때 내용으로 가려낸다.
+ * 날짜가 "00일"인 부칙은 결재 전 부칙이므로 언제나 새 부칙으로 본다.
+ */
+export function freshAddenda(cur, rev) {
+  const title = (b) => b.title.replace(/\s+/g, '');
+  const titles = new Set(cur.addenda.map(title));
+  const byTitle = rev.addenda.filter((b) => !titles.has(title(b)) || /\d{4}\.\d{1,2}\.00(?!\d)/.test(title(b)));
+  if (byTitle.length || rev.addenda.length <= cur.addenda.length) return byTitle;
+  const full = (b) => ownLines(b).join('').replace(/\s+/g, '');
+  const old = cur.addenda.map(full);
+  return rev.addenda.filter((b) => { const i = old.indexOf(full(b)); if (i >= 0) old.splice(i, 1); return i < 0; });
+}
+
+/** 새 부칙의 본문. 직전 부칙의 말투("이 지침은 원장의 승인을 얻은 날로부터 …")를 따르고, 시행일을 주면 그 날로 쓴다. */
+function addendaBody(cur, rev, o) {
+  const all = rev.addenda.length ? rev.addenda : cur.addenda;
+  const [prev, last] = [all[all.length - 2], all[all.length - 1]].map((b) => (b ? ownLines(b).slice(1) : []));
+  const m = /^(.*?)(이\s*[가-힣]+[은는])\s+(.*?시행한다)/.exec(last[0] || '');
+  const subject = m ? m[2] : `이 ${o.docKind}${jong(o.docKind) ? '은' : '는'}`;
+  const when = o.enforceDate ? `${fmtKoreanDate(o.enforceDate)}부터 시행한다.`
+    : m && !/\d{4}\s*[년.\-/]/.test(m[3]) ? `${m[3]}.` : '공포한 날부터 시행한다.';
+  // 경과조치 따위는 앞선 두 부칙에 똑같이 되풀이된 상투 문구일 때만 이어 쓴다(그 개정에만 맞는 내용일 수 있으므로)
+  const rest = last.slice(1);
+  const same = rest.length && rest.join('\n') === prev.slice(1).join('\n') && !/\d{4}\s*[년.\-/]/.test(rest.join());
+  const head = m && (same || last.length === 1) ? m[1] : '';
+  return [`${head}${subject} ${when}`, ...(same ? rest : [])];
+}
+
+/** 새 부칙(제목 + 본문). 제목은 직전 부칙 제목의 모양을 따르고, 규정 번호는 알 수 없으므로 뺀다. */
+function newAddenda(cur, rev, o, date) {
+  const all = rev.addenda.length ? rev.addenda : cur.addenda;
+  const title = all.length ? historyLine(all[all.length - 1].title.replace(/제\s*\d+\s*호\s*,?\s*/, ''), date) : '부      칙';
+  return [title, ...addendaBody(cur, rev, o)];
 }
 
 /** “A”를 “B”로 하고, “C”를 삭제한다. */

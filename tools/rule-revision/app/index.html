@@ -235,7 +235,7 @@
         <tr><th>개정안<span class="req">*</span></th><td>
           <label class="drop" id="drop-rev"><input type="file" accept=".hwpx,.hwp"><span class="btn dark">파일 선택</span><span class="file">내용만 고친 규정 전문 HWPX (태그는 없어도 됨)</span></label></td></tr>
         <tr><th>개정일<span class="req">*</span></th><td><input type="date" id="revisionDate"><span class="hint">태그와 연혁에 쓰는 날짜 (결재용 태그는 비워도 됨)</span></td></tr>
-        <tr><th>시행일</th><td><input type="date" id="enforceDate"><span class="hint">비우면 부칙을 "공포한 날부터 시행한다"로 씁니다</span></td></tr>
+        <tr><th>시행일</th><td><input type="date" id="enforceDate"><span class="hint">비우면 직전 부칙의 문구를 따르고, 직전 부칙에 날짜가 박혀 있으면 "공포한 날부터 시행한다"로 씁니다</span></td></tr>
         <tr><th>문서 종류</th><td><select id="docKind"><option>규정</option><option>세칙</option><option>지침</option><option>요령</option><option>기준</option></select></td></tr>
         <tr><th>태그 모양</th><td><select id="tagStyle"><option value="0">&lt;개정 2025. 12. 11.&gt;</option><option value="1">(개정 2025. 12. 11.)</option><option value="2">결재용: &lt;개정&gt; [본조신설] (날짜 없이, 바뀐 곳 파란 글씨)</option></select><span class="hint">결재용 파일을 결재 뒤 다시 넣고 개정일을 넣으면 태그에 날짜가 들어갑니다</span></td></tr>
         <tr><th>선택 사항</th><td><div class="checks">
@@ -243,6 +243,7 @@
           <label><input type="checkbox" id="makeHyphen">신구조문 대비표 개정안 칸에서 안 바뀐 글자를 －로 표시</label>
           <label><input type="checkbox" id="tagBlue">새로 넣는 태그를 파란 글씨로 (검토용)</label>
           <label><input type="checkbox" id="addHistory">규정 머리 연혁에 개정일 줄 넣기</label>
+          <label><input type="checkbox" id="addAddenda">개정안에 새 부칙이 없으면 개정원문에 부칙 넣기</label>
         </div></td></tr>
       </table>
       <div class="box">

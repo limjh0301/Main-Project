@@ -8,6 +8,7 @@ import { parseRule } from '../src/rule.js';
 import { compareRules } from '../src/compare.js';
 import { tag, mergeTrailingTag, stripTags, isDeletedText } from '../src/tags.js';
 import * as O from '../src/outputs.js';
+import { analyze, produce } from '../src/pipeline.js';
 
 const opt = { revisionDate: '2025-12-11', enforceDate: '2026-01-01' };
 
@@ -303,7 +304,7 @@ test('결재용 색칠: 바뀐 어구만, 지운 글은 표시 없음, 많이 �
     '제3조(처리) 정보주체는 등록 대상이 되는 파일의 처리의 정지를 요구하거나 동의를 철회할 수 있다.'];
   const { analyze, produce } = await import('../src/pipeline.js');
   const st = await analyze(await (await makeDoc(cur)).save(), await (await makeDoc(rev)).save());
-  const [d] = await produce(st, { tagStyle: 2, addHistory: false }, { only: ['tagged'] });
+  const [d] = await produce(st, { tagStyle: 2, addHistory: false, addAddenda: false }, { only: ['tagged'] });
   const doc = await HwpxDoc.open(d.bytes);
   const blue = new Set();
   for (const n of walk(doc.header)) if (n.type === 'el' && n.name === 'hh:charPr' && attr(n, 'textColor') === '#0000FF') blue.add(attr(n, 'id'));
@@ -357,4 +358,48 @@ test('띄어쓰기·쉼표가 섞인 괄호 태그에 날짜만 더한 것은 �
   const rows = O.comparisonRows(a, b, c, {});
   assert.equal(rows[0].left[0].runs.map((r) => r.text).join(''), '제3조(정의)  (생 략)');
   assert.equal(rows[0].right[0].runs.map((r) => r.text).join(''), '제3조(정의)  (현행과 같음)');
+});
+
+const withAddenda = async (cur, rev, options) => {
+  const front = ['지침', '제정 2015. 3. 1.', '제1조(목적) 가를 말한다.'];
+  const [cb, rb] = await Promise.all([cur, rev].map(async (x) => (await makeDoc([...front, ...x])).save()));
+  const state = await analyze(cb, rb);
+  const [f] = await produce(state, options, { only: ['tagged'] });
+  const texts = (await HwpxDoc.open(f.bytes)).paragraphs().map((p) => p.text);
+  const amend = O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, options).filter((l) => l.kind === 'addenda').map((l) => l.text);
+  return { f, cb, texts: texts.slice(texts.findIndex((t) => /^\s*부\s*칙/.test(t))), amend };
+};
+const OLD = (d) => [`부     칙(${d})`, '①(시행일) 이 지침은 원장의 승인을 얻은 날로부터 시행한다.', '②(경과조치) 이 지침 시행 전에 시행한 사항은 이 지침에 의한 것으로 본다.', ''];
+
+test('부칙 자동 추가: 직전 부칙 모양을 따라 별표 앞에 넣고, 결재용은 결재 뒤 날짜를 채운다', async () => {
+  const base = [...OLD('2023. 4. 25'), ...OLD('2025. 9. 11'), '[별표 1] 기준표'];
+  const o = { revisionDate: null, tagStyle: 2 };
+  const draft = await withAddenda(base, base, o);
+  assert.match(draft.texts[8], /^부     칙\(\d{4}\. \d{1,2}\. 00\)$/);
+  assert.deepEqual(draft.texts.slice(9), [...OLD('')].slice(1).concat('[별표 1] 기준표'));
+  assert.deepEqual(draft.amend, OLD('').slice(1, 3));
+  // 결재용 파일을 다시 넣으면 부칙을 또 넣지 않고 날짜만 채운다
+  const state = await analyze(draft.cb, draft.f.bytes);
+  const [f] = await produce(state, { revisionDate: '2026-12-23', tagStyle: 0 }, { only: ['tagged'] });
+  const t = (await HwpxDoc.open(f.bytes)).paragraphs().map((p) => p.text).filter((x) => /^부/.test(x));
+  assert.deepEqual(O.freshAddenda(state.rev.rule, state.rev.rule).length, 1); // 00일 부칙은 결재 전 새 부칙
+  assert.deepEqual(t, ['부     칙(2023. 4. 25)', '부     칙(2025. 9. 11)', '부     칙(2026. 12. 23)']);
+});
+
+test('부칙 자동 추가: 시행일, 그 개정에만 맞는 경과조치, 새 부칙이 이미 있을 때, 끔', async () => {
+  const o = { revisionDate: '2026-12-23', enforceDate: '2027-01-01', docKind: '지침' };
+  const base = ['부      칙', '이 지침은 2015년 3월 1일부터 시행한다.'];
+  assert.deepEqual((await withAddenda(base, base, o)).texts, [...base, '부      칙', '이 지침은 2027년 1월 1일부터 시행한다.']);
+  assert.deepEqual((await withAddenda(base, base, { ...o, enforceDate: null })).amend, ['이 지침은 공포한 날부터 시행한다.']);
+  // 되풀이되지 않는 경과조치는 베끼지 않는다
+  const once = ['부칙 <제12호, 2020. 1. 1.>', '제1조(시행일) 이 지침은 승인한 날부터 시행한다.', '제2조(경과조치) 당시 위원의 임기는 종전에 따른다.'];
+  assert.deepEqual((await withAddenda(once, once, { ...o, enforceDate: null })).texts.slice(3), ['부칙 <2026. 12. 23.>', '이 지침은 승인한 날부터 시행한다.']);
+  // 제목이 "부칙"뿐이어도 늘어난 부칙을 새 부칙으로 알아본다
+  const mine = [...base, '부      칙', '이 지침은 2027년 3월 1일부터 시행한다.'];
+  const r = await withAddenda(base, mine, o);
+  assert.deepEqual(r.texts, mine);
+  assert.deepEqual(r.amend, ['이 지침은 2027년 3월 1일부터 시행한다.']);
+  assert.deepEqual((await withAddenda(base, base, { ...o, addAddenda: false })).texts, base);
+  // 부칙이 없던 규정은 마지막 조 뒤(별표 앞)에
+  assert.deepEqual((await withAddenda(['[별표 1] 표'], ['[별표 1] 표'], o)).texts, ['부      칙', '이 지침은 2027년 1월 1일부터 시행한다.', '[별표 1] 표']);
 });
