@@ -1,16 +1,16 @@
 // 산출물: 개정원문(태그 넣기), 신구조문대비표, 개정문, 개정이유(의결안)
-import { tag, draftTag, mergeTrailingTag, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
+import { tag, draftTag, mergeTrailingTag, hasDate, hasTagForDate, fmtDate, fmtKoreanDate, norm, stripTags } from './tags.js';
 import { cmpText, ownText, fullLines, lastPara, keyCompare, location } from './rule.js';
 import { hunks, wordDiff, tokenize } from './compare.js';
 import { attr, setAttr } from './xml.js';
-import { appendText, insertParaAfter, replaceInPara, lastCharPr, paraText, colorRanges } from './hwpx.js';
+import { appendText, insertParaAfter, insertStyledAfter, replaceInPara, lastCharPr, paraText, colorRanges } from './hwpx.js';
 
 export const DEFAULT_OPTIONS = {
   revisionDate: null, // 개정일(필수)
   enforceDate: null, // 시행일(없으면 "공포한 날")
   docKind: '규정', // 개정문 머리 "규정 제 호"
   tagStyle: 0, // 0: <개정 …>, 1: (개정 …)
-  hangBase: true, // 호·목 개정 시 태그를 항(항이 없으면 조)에 붙임(KISTI setup.ini HANG_BASE=1)
+  hangBase: true, // 호·목 개정 시 태그를 항(항이 없으면 조)에 붙임(기존 편집기 설정 HANG_BASE=1)
   makeHyphen: true, // 신구대비표 개정안 열에서 바뀌지 않은 글자를 －로
   tagColor: null, // 새 태그 글자색(예: '#0000FF'), null이면 본문과 같게
   addHistory: true, // 규정 머리의 연혁에 "개정 날짜" 줄 추가
@@ -65,15 +65,15 @@ export function applyTags(doc, paras, rule, changes, options, cur = null) {
         const t = paras[i].text;
         if (has(t, '삭제')) continue;
         const ends = /삭\s*제\s*$/.test(stripTags(t).trim());
-        if (draft && ends && replaceInPara(paras[i].p, t.trim().match(/삭\s*제$/)[0], '<삭제>')) { log.push(`${c.loc}: <삭제>`); continue; }
+        if (draft && ends && replaceInPara(paras[i].p, t.trim().match(/삭\s*제$/)[0], '<삭제>', t.trimEnd().search(/삭\s*제$/))) { log.push(`${c.loc}: <삭제>`); continue; }
         const s = !draft && ends ? `<${fmtDate(date)}>` : `${/\s$/.test(t) || !t ? '' : ' '}${T('삭제')}`;
         addRun(i, s); log.push(`${c.loc}: ${s.trim()}`);
       } else {
         // 통째로 빠진 항목: 번호를 되살려 "삭제<날짜>"를 넣는다
         const anchor = restoreAnchor(c);
         if (anchor !== null) {
-          after.push({ afterIdx: anchor, text: `${INDENT[c.cur.level]}${c.cur.label} ${T('삭제')}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
-        }
+          after.push({ afterIdx: anchor.idx, model: anchor.model, text: `${INDENT[c.cur.level]}${c.cur.label} ${T('삭제')}`, note: `${c.loc}: 번호를 되살려 삭제 표시` });
+        } else log.push(`${c.loc}: 넣을 자리를 찾지 못해 삭제 표시를 넣지 못함`);
       }
       continue;
     }
@@ -100,8 +100,8 @@ export function applyTags(doc, paras, rule, changes, options, cur = null) {
     if (!draft) {
       const merged = mergeTrailingTag(t, kind, date);
       if (merged && merged.already) continue;
-      if (merged && replaceInPara(paras[i].p, merged.from.trim(), merged.to.trim())) {
-        log.push(`${short(t)}: ${merged.to.trim()}`);
+      if (merged && replaceInPara(paras[i].p, merged.from, merged.to, merged.index)) {
+        log.push(`${short(t)}: ${merged.to}`);
         continue;
       }
     }
@@ -115,7 +115,8 @@ export function applyTags(doc, paras, rule, changes, options, cur = null) {
     if (paras.slice(a.fromIdx ?? a.afterIdx + 1, a.afterIdx + 3).some((p) => p.text.trim() === a.text.trim())) continue;
     const base = paras[a.afterIdx];
     const anchorP = lastInserted.get(a.afterIdx) || base.p;
-    const n = insertParaAfter(doc.sectionRoot(base.section), anchorP, a.text, tagCharPr(base.p));
+    const model = a.model || base.p;
+    const n = insertStyledAfter(doc.sectionRoot(base.section), anchorP, a.text, tagCharPr(model), model);
     lastInserted.set(a.afterIdx, n);
     log.push(a.note);
   }
@@ -123,7 +124,7 @@ export function applyTags(doc, paras, rule, changes, options, cur = null) {
   if (o.addHistory && rule.history.length) {
     const h = rule.history[rule.history.length - 1];
     const line = historyLine(h.text, draft && !date ? draftDate() : date);
-    const done = draft ? rule.history.some((x) => norm(x.text) === norm(line)) : rule.history.some((x) => hasTagForDate(x.text, date));
+    const done = draft ? rule.history.some((x) => norm(x.text) === norm(line) || /\.\s*00\.?\s*$/.test(x.text)) : rule.history.some((x) => hasDate(x.text, date));
     if (!done) {
       insertParaAfter(doc.sectionRoot(paras[h.idx].section), paras[h.idx].p, line, draft ? tagCharPr(paras[h.idx].p) : undefined);
       log.unshift(`연혁: ${line.trim()}`);
@@ -159,43 +160,46 @@ export function applyTags(doc, paras, rule, changes, options, cur = null) {
     let p = paras[at].p;
     if (blank) p = insertParaAfter(root, p, '', lastCharPr(styles[styles.length - 1]));
     text.forEach((t, i) => {
-      p = insertParaAfter(root, p, t, tagCharPr(styles[i]));
-      setAttr(p, 'paraPrIDRef', !sample && i === 0 ? doc.paraPr(attr(styles[i], 'paraPrIDRef'), { align: 'CENTER' }) : attr(styles[i], 'paraPrIDRef'));
-      setAttr(p, 'styleIDRef', attr(styles[i], 'styleIDRef'));
+      p = insertStyledAfter(root, p, t, tagCharPr(styles[i]), styles[i]);
+      if (!sample && i === 0) setAttr(p, 'paraPrIDRef', doc.paraPr(attr(p, 'paraPrIDRef'), { align: 'CENTER' }));
     });
     log.push(`부칙: ${text.map((t) => t.trim()).join(' / ')}`);
   }
+  // 결재용 태그는 문단 끝에만 있다. 본문에 인용된 “<삭제>” 같은 글은 건드리지 않는다.
   function datePending() {
-    const RE = /<\s*(개정|신설|삭제)\s*>|\[\s*(본조신설|제목개정|전문개정)\s*\]/g;
+    const RE = /(?:<\s*(개정|신설|삭제)\s*>|\[\s*(본조신설|제목개정|전문개정)\s*\])\s*$/;
     for (const x of paras) {
-      const found = x.text.match(RE);
-      if (!found) continue;
-      for (const m of found) {
-        const kind = m.replace(/[<>[\]\s]/g, '');
-        const to = kind === '삭제' ? `삭제<${fmtDate(date)}>` : T(kind);
-        if (replaceInPara(x.p, m, to)) log.push(`${short(x.text)}: ${m} → ${to}`);
+      for (let m = RE.exec(x.text); m; m = RE.exec(x.text)) {
+        const kind = m[1] || m[2];
+        const from = m[0].trimEnd();
+        const merged = m[1] && kind !== '삭제' ? mergeTrailingTag(x.text.slice(0, m.index), kind, date) : null;
+        const to = merged ? merged.to : kind === '삭제' ? `삭제<${fmtDate(date)}>` : T(kind);
+        const at = merged ? merged.index : m.index;
+        if (!replaceInPara(x.p, x.text.slice(at, m.index + from.length), to, at)) break;
+        log.push(`${short(x.text)}: ${from} → ${to}`);
+        x.text = paraText(x.p);
       }
-      x.text = paraText(x.p);
     }
     for (const h of [...rule.history, ...rule.addenda.map((b) => ({ idx: b.paras[0] }))]) {
       const x = paras[h.idx];
       const m = /\d{4}\s*\.\s*\d{1,2}\s*\.\s*00\.?/.exec(x.text);
       if (!m) continue;
-      const line = historyLine(x.text, date);
-      const from = x.text.trim();
-      if (replaceInPara(x.p, from, line.trim())) { log.push(`${rule.history.includes(h) ? '연혁' : '부칙'}: ${from} → ${line.trim()}`); x.text = paraText(x.p); h.text = x.text; }
+      const before = x.text.trim();
+      if (replaceInPara(x.p, m[0], historyLine(m[0], date), m.index)) { x.text = paraText(x.p); h.text = x.text; log.push(`${rule.history.includes(h) ? '연혁' : '부칙'}: ${before} → ${x.text.trim()}`); }
     }
   }
   function tagCharPr(p) { return color ? doc.charPr(lastCharPr(p), { color }) : lastCharPr(p); }
   function addRun(i, s) { appendText(paras[i].p, s, tagCharPr(paras[i].p)); }
+  // 통째로 빠진 항목을 되살릴 자리: {idx: 이 문단 뒤에, model: 문단 모양을 따를 문단}
   function restoreAnchor(c) {
-    // 같은 부모 아래 바로 앞 형제(개정안 기준)의 마지막 문단 뒤
     const parent = c.parentRev;
     const sibs = parent ? parent.children : rule.articles;
     const before = sibs.filter((s) => keyCompare(s.key, c.cur.key) < 0);
-    if (before.length) return lastPara(before[before.length - 1]);
-    if (parent) return parent.paras[parent.paras.length - 1];
-    return null;
+    if (before.length) return { idx: lastPara(before[before.length - 1]) };
+    if (parent) return { idx: parent.paras[parent.paras.length - 1] };
+    // 첫 조가 빠졌으면 남은 첫 조 바로 앞에
+    const first = sibs[0] && sibs[0].paras[0];
+    return first > 0 ? { idx: first - 1, model: paras[first].p } : null;
   }
 }
 
@@ -620,7 +624,8 @@ export function amendmentLines(cur, rev, changes, paras, revParas, options) {
       continue;
     }
     if (c.kind === '제목개정') {
-      out.push({ kind: 'line', text: `${c.rev.label}의 제목 ${clauses(hunks(c.diff), norm(c.cur.title), true)}` });
+      const [a, b] = [norm(c.cur.title || ''), norm(c.rev.title || '')];
+      out.push({ kind: 'line', text: `${c.rev.label}의 제목 ${clauses((a && amendmentPlan(a, b)) || [{ A: a, B: b }])}` });
       continue;
     }
     // 개정
@@ -630,12 +635,13 @@ export function amendmentLines(cur, rev, changes, paras, revParas, options) {
     const oldT = cmpText(c.cur); const newT = cmpText(n);
     // 현행 글의 대부분을 갈아엎은 경우에만 전체를 다시 쓴다("직원"→"임직원" 같은 한 낱말은 "… 중"으로)
     const oldChanged = hs.reduce((s, h) => s + h.before.length, 0);
-    if (hs.length > 3 || !oldT || oldChanged > oldT.length * 0.6) {
+    const plan = hs.length > 3 || !oldT || oldChanged > oldT.length * 0.6 ? null : amendmentPlan(oldT, newT);
+    if (!plan) {
       const where = `${loc}${part}`;
       out.push({ kind: 'line', text: `${where}${eulReul(where)} 다음과 같이 한다.` });
       out.push({ kind: 'body', text: `${INDENT[n.level]}${n.level === 'jo' ? `${n.label}${n.title !== null ? `(${n.title})` : ''}` : n.label} ${newT}` });
     } else {
-      out.push({ kind: 'line', text: `${loc}${part} 중 ${clauses(hs, oldT, false)}` });
+      out.push({ kind: 'line', text: `${loc}${part} 중 ${clauses(plan)}` });
     }
   }
   // 부칙: 개정안에 새로 생긴 부칙을 쓰고, 없으면 시행일 문장을 만든다
@@ -689,25 +695,54 @@ function newAddenda(cur, rev, o, date) {
   return [title, ...addendaBody(cur, rev, o)];
 }
 
+/**
+ * 현행 글을 개정안 글로 바꾸는 "“A”를 “B”로" 목록. 반환: [{A, B, all}] (B가 ''이면 삭제, all이면 A가 여러 번 나오고 모두 바뀜)
+ * A는 현행 글에서 바뀌는 곳만 가리켜야 한다. 안 바뀌는 곳에도 같은 글이 있으면 앞뒤 낱말을 붙여 하나로 좁힌다.
+ * 글 전체를 인용해야 할 만큼 넓어지면 null.
+ */
+export function amendmentPlan(oldT, newT) {
+  // 바뀐 자리: 현행 [s, e) → 개정안 [ns, ne). 자리 사이의 글은 양쪽이 똑같다.
+  const E = [];
+  let at = null; let o = 0; let n = 0;
+  for (const d of wordDiff(oldT, newT)) {
+    if (d.op === '=') { if (isWord(d.text)) at = null; o += d.text.length; n += d.text.length; continue; }
+    if (!at) E.push(at = { s: o, e: o, ns: n, ne: n });
+    if (d.op === '-') o += d.text.length; else n += d.text.length;
+    at.e = o; at.ne = n;
+  }
+  const A = (x) => oldT.slice(x.s, x.e).trim();
+  const B = (x) => newT.slice(x.ns, x.ne).trim();
+  const vague = (x) => !A(x) || countOf(oldT, A(x)) !== E.filter((y) => A(y) === A(x) && B(y) === B(x)).length;
+  for (let k = E.findIndex(vague); k >= 0; k = E.findIndex(vague)) if (!grow(k)) return null;
+  if (E.some((x) => A(x) === oldT.trim())) return null;
+  const out = new Map();
+  for (const x of E) out.set(`${A(x)}\n${B(x)}`, { A: A(x), B: B(x), all: countOf(oldT, A(x)) > 1 });
+  return [...out.values()];
+
+  // 앞 낱말(없으면 뒤 낱말)을 붙인다. 붙일 낱말이 없으면 이웃한 바뀐 자리와 합친다.
+  function grow(k) {
+    const x = E[k]; const prev = E[k - 1]; const next = E[k + 1];
+    const l = /\S+\s*$/.exec(oldT.slice(prev ? prev.e : 0, x.s));
+    if (l) { x.s -= l[0].length; x.ns -= l[0].length; return true; }
+    const r = /^\s*\S+/.exec(oldT.slice(x.e, next ? next.s : oldT.length));
+    if (r) { x.e += r[0].length; x.ne += r[0].length; return true; }
+    if (prev) { prev.e = x.e; prev.ne = x.ne; E.splice(k, 1); return true; }
+    if (next) { x.e = next.e; x.ne = next.ne; E.splice(k + 1, 1); return true; }
+    return false;
+  }
+}
+
 /** “A”를 “B”로 하고, “C”를 삭제한다. */
-function clauses(hs, oldText, isTitle) {
-  const parts = hs.map((h) => {
-    let A = h.before; let B = h.after;
-    if (!A) { // 끼워 넣기: 앞 낱말을 붙여서 바꾼다
-      const prev = (h.prev || '').trim();
-      if (prev) { A = prev; B = `${prev} ${h.after}`; } else { const nx = (h.next || '').trim(); A = nx; B = `${h.after} ${nx}`; }
-    }
-    const many = countOf(oldText, A) > 1;
-    return { A, B, del: !h.after, many };
-  });
-  return parts.map((p, i) => {
-    const last = i === parts.length - 1;
-    const each = p.many ? '각각 ' : '';
-    if (p.del) return `${q(p.A)}${eulReul(p.A)} ${each}삭제${last ? '한다.' : '하고,'}`;
+function clauses(plan) {
+  return plan.map((p, i) => {
+    const last = i === plan.length - 1;
+    const each = p.all ? '각각 ' : '';
+    if (!p.B) return `${q(p.A)}${eulReul(p.A)} ${each}삭제${last ? '한다.' : '하고,'}`;
     return `${q(p.A)}${eulReul(p.A)} ${each}${q(p.B)}${ro(p.B)} ${last ? '한다.' : '하고,'}`;
   }).join(' ');
 }
-const countOf = (s, w) => (w ? s.split(w).length - 1 : 0);
+// 겹쳐 나오는 것까지 센다
+function countOf(s, w) { let c = 0; for (let i = s.indexOf(w); i >= 0; i = s.indexOf(w, i + 1)) c++; return c; }
 
 export function amendmentBlocks(lines) {
   return lines.map((l) => {

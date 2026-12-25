@@ -6,7 +6,7 @@ import { readZip, writeZip } from '../src/zip.js';
 import { serialize, walk, attr, kids } from '../src/xml.js';
 import { parseRule } from '../src/rule.js';
 import { compareRules } from '../src/compare.js';
-import { tag, mergeTrailingTag, stripTags, isDeletedText } from '../src/tags.js';
+import { tag, mergeTrailingTag, hasTagForDate, stripTags, isDeletedText } from '../src/tags.js';
 import * as O from '../src/outputs.js';
 import { analyze, produce } from '../src/pipeline.js';
 
@@ -402,4 +402,115 @@ test('부칙 자동 추가: 시행일, 그 개정에만 맞는 경과조치, 새
   assert.deepEqual((await withAddenda(base, base, { ...o, addAddenda: false })).texts, base);
   // 부칙이 없던 규정은 마지막 조 뒤(별표 앞)에
   assert.deepEqual((await withAddenda(['[별표 1] 표'], ['[별표 1] 표'], o)).texts, ['부      칙', '이 지침은 2027년 1월 1일부터 시행한다.', '[별표 1] 표']);
+});
+
+// ---------------------------------------------------------------- 코드 점검에서 찾은 결함(되살아나지 않게)
+async function revise(cur, rev, options) {
+  const wrap = (l) => ['시험 규정', '제정 2015. 3. 1.', ...l, '부칙 <2015. 3. 1.>', '이 규정은 공포한 날부터 시행한다.'];
+  const save = async (x) => (Array.isArray(x) ? (await makeDoc(wrap(x))).save() : x.save());
+  const state = await analyze(await save(cur), await save(rev));
+  const [f] = await produce(state, options, { only: ['tagged'] });
+  return {
+    state,
+    log: f.log,
+    text: (await HwpxDoc.open(f.bytes)).paragraphs().map((p) => p.text),
+    amend: O.amendmentLines(state.cur.rule, state.rev.rule, state.changes, state.cur.paras, state.rev.paras, options).filter((l) => l.kind === 'line').map((l) => l.text),
+  };
+}
+const ON = { revisionDate: '2026-12-23' };
+
+test('개정문: 같은 낱말이 여러 번 나올 때 바뀌는 곳만 가리킨다', async () => {
+  const one = async (a, b) => (await revise([`제1조(가) ${a}`], [`제1조(가) ${b}`], ON)).amend;
+  assert.deepEqual(await one('위원은 원장이 정하고 간사는 원장이 정하며 회의는 원장이 연다.', '위원은 원장이 정하고 간사는 부원장이 정하며 회의는 원장이 연다.'),
+    ['제1조 중 “간사는 원장이”를 “간사는 부원장이”로 한다.']);
+  assert.deepEqual(await one('위원은 직원이 되고 간사는 직원이 되며 그 밖의 사항은 따로 정한다.', '위원은 임직원이 되고 간사는 임직원이 되며 그 밖의 사항은 따로 정한다.'),
+    ['제1조 중 “직원이”를 각각 “임직원이”로 한다.']);
+  assert.deepEqual(await one('위원회는 위원으로 구성하며 위원은 원장이 위촉한다.', '위원회는 위원으로 구성하며 위원은 원장이 지체 없이 위촉한다.'),
+    ['제1조 중 “원장이”를 “원장이 지체 없이”로 한다.']);
+});
+
+test('개정문: 문구를 현행에 그대로 적용하면 개정안이 된다(무작위)', () => {
+  let seed = 11; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+  const V = ['위원', '위원은', '위원회', '원장이', '부원장이', '간사', '한다.', '및', '제3조', '그'];
+  const word = () => V[rnd(V.length)];
+  const squash = (s) => s.replace(/\s+/g, ' ').trim();
+  let checked = 0;
+  for (let k = 0; k < 5000; k++) {
+    const a = Array.from({ length: 3 + rnd(14) }, word); const b = [...a];
+    for (let j = 0; j <= rnd(3); j++) { const op = rnd(3); const i = rnd(b.length); if (op === 0) b.splice(i, 0, word()); else if (op === 1 && b.length > 1) b.splice(i, 1); else b[i] = word(); }
+    const [x, y] = [a.join(' '), b.join(' ')];
+    const plan = x === y ? null : O.amendmentPlan(x, y);
+    if (!plan) continue;
+    const hits = [];
+    for (const p of plan) {
+      const at = []; for (let i = x.indexOf(p.A); i >= 0; i = x.indexOf(p.A, i + 1)) at.push(i);
+      assert.equal(at.length > 1, p.all, JSON.stringify({ x, y, plan }));
+      for (const i of at) hits.push([i, i + p.A.length, p.B]);
+    }
+    let out = ''; let e = 0;
+    for (const [s, t, B] of hits.sort((m, n) => m[0] - n[0])) { assert.ok(s >= e); out += x.slice(e, s) + B; e = t; }
+    assert.equal(squash(out + x.slice(e)), squash(y), JSON.stringify({ x, y, plan }));
+    checked++;
+  }
+  assert.ok(checked > 4000);
+});
+
+test('태그 날짜: 앞부분만 같은 날짜·본문 속 날짜를 같은 태그로 보지 않는다', async () => {
+  assert.ok(!hasTagForDate('가 <개정 2026. 1. 15.>', '2026-01-01'));
+  assert.ok(!hasTagForDate('2026. 1. 1. 현재 직원', '2026-01-01'));
+  assert.ok(hasTagForDate('가(개정 2020.1.1., 2026.01.01.)', '2026-01-01'));
+  assert.ok(hasTagForDate('제2조 삭제<2026. 1. 1.>', '2026-01-01'));
+  const r = await revise(['제1조(가) 3명 <개정 2025. 1. 15.>'], ['제1조(가) 5명 <개정 2025. 1. 15.>'], { revisionDate: '2025-01-01' });
+  assert.ok(r.text.includes('제1조(가) 5명 <개정 2025. 1. 15., 2025. 1. 1.>'));
+});
+
+test('태그 이어 붙이기: 괄호·전각·띄어쓰기 나열, 나뉜 run, 결재용 태그의 날짜 채우기', async () => {
+  const to = (s) => mergeTrailingTag(s, '개정', '2026-12-23')?.to;
+  assert.equal(to('가.(개정 2020. 7. 24.)'), '(개정 2020. 7. 24., 2026. 12. 23.)');
+  assert.equal(to('가.(신설2015.4.20.)'), '(신설2015.4.20., 개정 2026. 12. 23.)');
+  assert.equal(to('가. 〈개정 2020.1.1. 2021.1.1.〉'), '〈개정 2020.1.1. 2021.1.1., 2026. 12. 23.〉');
+  assert.equal(to('가. (개정 2020. 7. 24.>'), undefined);
+  const split = (...runs) => buildDocument(['시험 규정', null].map((t) => ({ type: 'p', runs: t ? [{ text: t }] : runs.map((x, i) => ({ text: x, style: i % 2 ? 'b' : undefined })) })));
+  let r = await revise(['제1조(가) 3명 <개정 2020. 7. 24.>'], split('제1조(가) 5명 ', '<개정 2020. ', '7. 24.>'), ON);
+  assert.equal(r.text[1], '제1조(가) 5명 <개정 2020. 7. 24., 2026. 12. 23.>');
+  r = await revise(['제1조(가) 3명(개정 2020. 7. 24.)'], split('제1조(가) 5명(개정 2020. 7. 24.) ', '<개', '정>'), ON);
+  assert.equal(r.text[1], '제1조(가) 5명(개정 2020. 7. 24., 2026. 12. 23.)');
+  // 본문에 인용된 태그 글자는 그대로
+  r = await revise(['제1조(가) “<삭제>”로 표시한다.'], ['제1조(가) “<삭제>”로 표시한다.'], ON);
+  assert.ok(r.text.includes('제1조(가) “<삭제>”로 표시한다.'));
+});
+
+test('같은 번호가 겹치면 나온 순서대로 맞대고 알린다', async () => {
+  const r = await revise(['제1조(가) 하나.', '제2조(나) 둘.', '제2조(다) 셋.', '제2조의2(라) 넷.'], ['제1조(가) 하나.', '제2조(나) 둘을 고침.', '제2조(다) 셋.', '제2조의2(라) 넷.'], ON);
+  assert.deepEqual(r.state.changes.map((c) => `${c.kind} ${c.loc}`), ['개정 제2조']);
+  assert.match(r.state.warnings.join('\n'), /개정안에 같은 번호가 두 번 이상 나옵니다: 제2조\./);
+  assert.ok(r.text.includes('제2조(나) 둘을 고침. <개정 2026. 12. 23.>'));
+  assert.equal(O.comparisonRows(r.state.cur.rule, r.state.rev.rule, r.state.changes, ON).length, 1);
+});
+
+test('첫 조가 통째로 빠져도 삭제 표시를 되살린다', async () => {
+  const r = await revise(['제1장 총칙', '제1조(가) 하나.', '제2조(나) 둘.'], ['제1장 총칙', '제2조(나) 둘.'], ON);
+  assert.deepEqual(r.text.slice(3, 6), ['제1장 총칙', '제1조 삭제<2026. 12. 23.>', '제2조(나) 둘.']);
+});
+
+test('비교하지 않는 표·별표가 바뀌면 경고한다', async () => {
+  const doc = async (cell, form) => buildDocument([...['시험 규정', '제1조(가) 다음 표와 같다.'].map((t) => ({ type: 'p', runs: [{ text: t }] })),
+    { type: 'table', widths: [1], rows: [[{ runs: [{ text: cell }] }]] }, { type: 'p', runs: [{ text: '[별표 1] 기준' }] }, { type: 'table', widths: [1], rows: [[{ runs: [{ text: form }] }]] }]).save();
+  const warn = async (a, b) => (await analyze(await doc(...a), await doc(...b))).warnings;
+  assert.deepEqual(await warn(['3명', '가'], ['3명', '가']), []);
+  assert.match((await warn(['3명', '가'], ['5명', '가'])).join(), /^조문에 딸린 표가 바뀌었습니다: 제1조\./);
+  assert.match((await warn(['3명', '가'], ['3명', '나'])).join(), /^별표·서식이 바뀌었습니다: \[별표 1\] 기준\./);
+});
+
+test('결재용을 다시 만들어도 00일 연혁을 또 넣지 않고, 결재 뒤 날짜로 바꾼다', async () => {
+  const wrap = (h) => ['시험 규정', '제정 2015. 3. 1.', ...h, '제1조(가) 하나.', '부칙 <2015. 3. 1.>', '이 규정은 공포한 날부터 시행한다.'];
+  const state = await analyze(await (await makeDoc(wrap([]))).save(), await (await makeDoc(wrap(['개정 2020. 3. 00']))).save());
+  const hist = async (o) => { const [f] = await produce(state, o, { only: ['tagged'] }); return (await HwpxDoc.open(f.bytes)).paragraphs().map((p) => p.text).filter((t) => /^개정/.test(t)); };
+  assert.deepEqual(await hist({ tagStyle: 2 }), ['개정 2020. 3. 00']);
+  assert.deepEqual(await hist(ON), ['개정 2026. 12. 23']);
+});
+
+test('ZIP: 데이터가 손상되면 알린다', async () => {
+  const z = await writeZip([{ name: 'mimetype', data: 'application/hwp+zip' }]); z[45] ^= 1;
+  await assert.rejects(readZip(z), /손상/);
 });

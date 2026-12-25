@@ -42,6 +42,7 @@ export async function readZip(bytes) {
   for (let k = 0; k < count; k++) {
     if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP 중앙 디렉터리가 손상되었습니다.');
     const method = dv.getUint16(p + 10, true);
+    const crc = dv.getUint32(p + 16, true);
     const csize = dv.getUint32(p + 20, true);
     const nlen = dv.getUint16(p + 28, true);
     const xlen = dv.getUint16(p + 30, true);
@@ -58,6 +59,7 @@ export async function readZip(bytes) {
     if (method === 0) data = raw.slice();
     else if (method === 8) data = await inflateRaw(raw);
     else throw new Error(`지원하지 않는 압축 방식(${method}): ${name}`);
+    if (crc32(data) !== crc) throw new Error(`파일이 손상되었습니다(${name}). 한글에서 열어 다시 저장한 뒤 넣어 주세요.`);
     entries.push({ name, data });
   }
   return entries;

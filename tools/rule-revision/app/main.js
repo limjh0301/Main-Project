@@ -3,7 +3,7 @@ import { analyze, produce, bundle, baseName, OUTPUT_KINDS } from '../src/pipelin
 import { HwpBinaryError, HwpxDoc } from '../src/hwpx.js';
 import { searchRule } from '../src/compare.js';
 import { fullLines, cmpText, keyCompare } from '../src/rule.js';
-import { norm, fmtDate } from '../src/tags.js';
+import { norm, fmtDate, hasDate } from '../src/tags.js';
 import * as O from '../src/outputs.js';
 import { saveJob, getJob, deleteJob, listJobs } from './store.js';
 
@@ -303,8 +303,7 @@ async function renderTagged() {
     const doc = await HwpxDoc.open(f.bytes);
     taggedCache = { log: f.log, texts: doc.paragraphs().map((p) => p.text) };
   }
-  const d = o.revisionDate ? fmtDate(o.revisionDate).replace(/\.$/, '') : null;
-  const isNew = (part) => (d ? part.includes(d) : /^<(개정|신설|삭제)>$|^\[(본조신설|제목개정)\]$|\. 00\.?$/.test(part.trim()));
+  const isNew = (part) => (o.revisionDate ? hasDate(part, o.revisionDate) : /^<(개정|신설|삭제)>$|^\[(본조신설|제목개정)\]$|\. 00\.?$/.test(part.trim()));
   const mark = (t) => t.split(/(<[^<>]*>|\[[^[\]]*\]|\([^()]*\d{4}\.[^()]*\)|^\s*개\s*정\s+\d{4}\.[\d. ]+$)/).map((part, i) => (i % 2 && isNew(part) ? `<span class="tag">${esc(part)}</span>` : esc(part))).join('');
   $('tagCount').textContent = taggedCache.log.length;
   $('taggedSheet').innerHTML = `<div class="sheet narrow">${taggedCache.texts.map((t) => `<p>${mark(t)}</p>`).join('')}</div>`;

@@ -19,11 +19,11 @@ const RE = {
 
 /**
  * paras: [{text}] (문서 순서)
- * 반환: {title, titleIdx, history:[{idx,text}], headings:[], articles:[node], addenda:[{idx..}], appendices:[], all:[node]}
+ * 반환: {title, titleIdx, history:[{idx,text}], headings:[], articles:[node], addenda:[{idx..}], appendices:[], all:[node], duplicates:[번호가 겹친 node]}
  * node: {level, key, label, title, text(태그 포함 원문), paras:[문단 번호], children, parent, deleted}
  */
 export function parseRule(paras) {
-  const rule = { title: '', titleIdx: -1, history: [], headings: [], articles: [], addenda: [], appendices: [], preamble: [], all: [] };
+  const rule = { title: '', titleIdx: -1, history: [], headings: [], articles: [], addenda: [], appendices: [], preamble: [], all: [], duplicates: [] };
   let zone = 'front'; // front → body → addenda/appendix
   let cur = { jo: null, hang: null, ho: null, mok: null, se: null };
   let last = null;
@@ -101,6 +101,17 @@ export function parseRule(paras) {
     if (last) { last.text += `\n${t}`; last.paras.push(idx); }
   });
 
+  // 같은 부모 아래 번호가 겹치면 두 번째부터 "2#2"처럼 구별한다(맞댈 때 앞 항목을 잃지 않도록)
+  (function distinguish(list) {
+    const seen = new Map();
+    for (const n of list) {
+      const c = (seen.get(n.key) || 0) + 1;
+      seen.set(n.key, c);
+      if (c > 1) { n.key = `${n.key}#${c}`; rule.duplicates.push(n); }
+      distinguish(n.children);
+    }
+  })(rule.articles);
+
   for (const n of rule.all) n.deleted = isDeletedText(ownText(n)) || (!ownText(n).trim() && !n.children.length && !n.tables);
   return rule;
 
@@ -132,9 +143,9 @@ export function location(n) {
     if (x.level === 'jo') return x.label;
     if (x.level === 'hang') {
       // 항이 하나뿐인 조(항 번호 없는 조)는 항을 쓰지 않는다
-      return `제${x.key}항`;
+      return `제${x.key.split('#')[0]}항`;
     }
-    const [k, sub] = x.key.split('-');
+    const [k, sub] = x.key.split('#')[0].split('-');
     if (x.level === 'ho') return `제${k}호${sub ? `의${sub}` : ''}`;
     if (x.level === 'mok') return `${k}목${sub ? `의${sub}` : ''}`;
     return x.label;
@@ -167,5 +178,8 @@ export function keyCompare(a, b) {
   return 0;
 }
 function splitKey(k) {
-  return k.split('-').map((s) => (/^\d+$/.test(s) ? Number(s) : GANADA.indexOf(s) + 1));
+  const [base, nth] = k.split('#');
+  const parts = base.split('-').map((s) => (/^\d+$/.test(s) ? Number(s) : GANADA.indexOf(s) + 1));
+  if (nth) parts.push(-0.5 + nth / 1000); // 겹친 번호는 제2조와 제2조의2 사이에
+  return parts;
 }

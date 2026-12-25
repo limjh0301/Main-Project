@@ -2,7 +2,7 @@
 import { HwpxDoc, buildDocument } from './hwpx.js';
 import { writeZip } from './zip.js';
 import { parseRule } from './rule.js';
-import { compareRules } from './compare.js';
+import { compareRules, uncomparedWarnings } from './compare.js';
 import * as O from './outputs.js';
 
 /** 두 파일을 읽어 비교한다. 문서 객체는 산출물을 만들 때 다시 연다(원본 바이트를 건드리지 않음). */
@@ -15,7 +15,7 @@ export async function analyze(curBytes, revBytes) {
   const cur = await side(curBytes);
   const rev = await side(revBytes);
   const result = compareRules(cur.rule, rev.rule);
-  const warnings = [...result.warnings];
+  const warnings = [...result.warnings, ...uncomparedWarnings(cur, rev)];
   if (!rev.rule.articles.length) warnings.unshift('개정안에서 조문(제1조 …)을 찾지 못했습니다. 파일을 확인하세요.');
   if (!cur.rule.articles.length) warnings.unshift('현행 규정에서 조문(제1조 …)을 찾지 못했습니다. 파일을 확인하세요.');
   if (cur.rule.title && rev.rule.title && cur.rule.title !== rev.rule.title) warnings.push(`규정 제목이 다릅니다: 현행 "${cur.rule.title}", 개정안 "${rev.rule.title}". 다른 규정의 파일이 아닌지 확인하세요.`);

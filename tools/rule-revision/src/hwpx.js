@@ -281,20 +281,28 @@ export function colorRanges(doc, p, ranges, color) {
   invalidateLayout(p);
 }
 
-/** 문단 안 한 텍스트 노드에 들어 있는 문자열을 바꾼다. 성공하면 true */
-export function replaceInPara(p, from, to) {
-  for (const n of walk(p)) {
-    if (n.type === 'el' && n.name === 'hp:t') {
-      for (const c of n.children) {
-        if (c.type === 'text' && c.value.includes(from)) {
-          c.value = c.value.replace(from, to);
-          invalidateLayout(p);
-          return true;
-        }
-      }
+/**
+ * 문단 글의 at 위치(paraText 기준, 없으면 처음 나오는 곳)에 있는 from을 to로 바꾼다. 성공하면 true.
+ * 서식 때문에 글이 run 여러 개로 나뉘어 있어도 되며, 새 글은 첫 run의 글자 모양을 따른다.
+ */
+export function replaceInPara(p, from, to, at = paraText(p).indexOf(from)) {
+  if (!from || at < 0) return false;
+  const end = at + from.length;
+  const parts = [];
+  let off = 0;
+  for (const r of kids(p, 'hp:run')) for (const t of kids(r, 'hp:t')) for (const c of t.children) {
+    const isText = c.type === 'text';
+    const len = isText ? c.value.length : tText({ children: [c] }).length;
+    if (len && off < end && off + len > at) {
+      if (!isText) return false; // 탭·줄바꿈이 낀 글은 바꾸지 않는다
+      parts.push([c, Math.max(0, at - off), Math.min(len, end - off)]);
     }
+    off += len;
   }
-  return false;
+  if (!parts.length) return false;
+  parts.forEach(([c, a, b], i) => { c.value = c.value.slice(0, a) + (i ? '' : to) + c.value.slice(b); });
+  invalidateLayout(p);
+  return true;
 }
 
 /** 문단 뒤에 같은 모양의 새 문단을 넣는다 */
@@ -304,6 +312,13 @@ export function insertParaAfter(sectionRoot, p, str, charPrId) {
   n.children.push(makeRun(str, charPrId ?? lastCharPr(p)));
   const i = sectionRoot.children.indexOf(p);
   sectionRoot.children.splice(i + 1, 0, n);
+  return n;
+}
+
+/** 문단 뒤에 새 문단을 넣되 문단 모양은 model 문단을 따른다 */
+export function insertStyledAfter(sectionRoot, p, str, charPrId, model) {
+  const n = insertParaAfter(sectionRoot, p, str, charPrId);
+  for (const k of ['paraPrIDRef', 'styleIDRef']) setAttr(n, k, attr(model, k));
   return n;
 }
 

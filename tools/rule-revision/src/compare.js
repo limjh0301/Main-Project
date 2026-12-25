@@ -1,5 +1,5 @@
 // 현행 규정과 개정안을 조·항·호·목 단위로 맞대어 바뀐 곳을 찾는다
-import { cmpText, keyCompare, location } from './rule.js';
+import { cmpText, keyCompare, lastPara, location } from './rule.js';
 import { norm } from './tags.js';
 
 /**
@@ -9,6 +9,9 @@ import { norm } from './tags.js';
 export function compareRules(cur, rev) {
   const changes = [];
   const warnings = [];
+  for (const [name, rule] of [['현행 규정', cur], ['개정안', rev]]) {
+    if (rule.duplicates.length) warnings.push(`${name}에 같은 번호가 두 번 이상 나옵니다: ${[...new Set(rule.duplicates.map(location))].join(', ')}. 나온 순서대로 맞대어 비교했으니 결과를 확인하세요.`);
+  }
   mergeList(cur.articles, rev.articles, null);
 
   // 조 번호가 통째로 밀린 경우(사이에 끼워 넣고 번호를 다시 매김)
@@ -21,7 +24,7 @@ export function compareRules(cur, rev) {
     }
   }
   for (const c of changes) if (c.kind === '삭제' && !c.rev) {
-    warnings.push(`${c.loc}이(가) 개정안에서 통째로 빠졌습니다. 삭제는 번호를 남기고 내용만 지우는 것이 원칙입니다(예: "${c.cur.label} 삭제"). 삭제로 처리했습니다.`);
+    warnings.push(`${c.loc}: 개정안에서 통째로 빠졌습니다. 삭제는 번호를 남기고 내용만 지우는 것이 원칙입니다(예: "${c.cur.label} 삭제"). 삭제로 처리했습니다.`);
   }
   return { changes, warnings, terms: termCheck(changes, rev) };
 
@@ -54,6 +57,34 @@ export function compareRules(cur, rev) {
 function mkChange(kind, cur, rev, parentRev) {
   const n = rev || cur;
   return { kind, level: n.level, cur, rev, loc: location(n), parentRev: parentRev || (rev && rev.parent) || null };
+}
+
+/**
+ * 비교하지 않는 표·별표·서식이 바뀌었는지 살펴 경고만 만든다(대비표·개정문에는 나오지 않으므로).
+ * cur, rev: {paras, rule}
+ */
+export function uncomparedWarnings(cur, rev) {
+  const squash = (s) => norm(s).replace(/\s/g, '');
+  const tables = (side, n) => side.paras.slice(n.paras[0], lastPara(n) + 1).map((p) => squash(p.tableText || '')).join('|');
+  const out = [];
+  const jos = new Map(cur.rule.articles.map((a) => [a.key, a]));
+  const locs = rev.rule.articles.filter((b) => jos.has(b.key) && tables(cur, jos.get(b.key)) !== tables(rev, b)).map(location);
+  if (locs.length) out.push(`조문에 딸린 표가 바뀌었습니다: ${locs.join(', ')}. 표 안의 글은 비교하지 않아 대비표와 개정문에 나오지 않으니 직접 확인하세요.`);
+
+  const appendices = (side) => {
+    const m = new Map();
+    for (const b of side.rule.appendices) {
+      const k = squash(b.title);
+      const body = b.paras.slice(1).map((i) => squash(side.paras[i].text) + squash(side.paras[i].tableText || '')).join('|');
+      m.set(k, { title: norm(b.title), body: `${m.get(k)?.body || ''}${body}` });
+    }
+    return m;
+  };
+  const a = appendices(cur); const b = appendices(rev);
+  const names = [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k)?.body !== b.get(k)?.body)
+    .map((k) => (!a.has(k) ? `${b.get(k).title}(새로 생김)` : !b.has(k) ? `${a.get(k).title}(빠짐)` : b.get(k).title));
+  if (names.length) out.push(`별표·서식이 바뀌었습니다: ${names.join(', ')}. 별표·서식은 대비표에 넣지 않으며 개정문에도 자동으로 쓰지 않으니, 개정문에 직접 적어 주세요.`);
+  return out;
 }
 
 const sig = (n) => [n.title, cmpText(n), ...n.children.map(cmpText)].join('|');

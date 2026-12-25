@@ -64,27 +64,33 @@ export function draftTag(kind) {
 }
 
 /**
- * 문단 끝에 이미 태그가 있으면 날짜를 이어 붙인 새 태그를 돌려준다.
+ * 문단 끝에 이미 태그가 있으면 날짜를 이어 붙인 새 태그를 돌려준다(꺾쇠·괄호 모양은 그대로).
  * <개정 2020. 7. 24.> + 개정 2025. 12. 11. → <개정 2020. 7. 24., 2025. 12. 11.>
- * <신설 2020. 1. 1.>  + 개정 2025. 12. 11. → <신설 2020. 1. 1., 개정 2025. 12. 11.>
- * 반환: {from, to} 또는 null(이어 붙일 태그 없음)
+ * (신설 2020. 1. 1.)  + 개정 2025. 12. 11. → (신설 2020. 1. 1., 개정 2025. 12. 11.)
+ * 반환: {from, to, index} 또는 null(이어 붙일 태그 없음). index는 from의 위치, already는 그 날짜가 이미 있음
  */
+const TRAILING = new RegExp(`([<〈＜(])\\s*(?:개정|신설)(?:\\s*,?\\s*(?:(?:개정|신설)\\s*)?${D})+\\s*([>〉＞)])\\s*$`);
+const CLOSE_OF = { '<': '>', '〈': '〉', '＜': '＞', '(': ')' };
 export function mergeTrailingTag(paraText, kind, date, opts = {}) {
-  const re = new RegExp(`<\\s*(개정|신설)((?:\\s*,?\\s*(?:(?:개정|신설)\\s*)?${D})+)\\s*>\\s*$`);
-  const m = re.exec(paraText.trimEnd());
-  if (!m) return null;
-  const d = fmtDate(date, opts);
-  if (m[2].includes(d.replace(/\.$/, ''))) return { from: m[0], to: m[0], already: true };
-  const body = m[1] + m[2];
-  const kindsUsed = body.match(/개정|신설/g);
-  const lastKind = kindsUsed[kindsUsed.length - 1];
-  const add = lastKind === kind ? `, ${d}` : `, ${kind} ${d}`;
-  const inner = m[0].replace(/\s*>\s*$/, '');
-  return { from: m[0], to: `${inner}${add}>` };
+  const m = TRAILING.exec(paraText);
+  if (!m || CLOSE_OF[m[1]] !== m[2]) return null;
+  const from = m[0].trimEnd();
+  if (hasDate(from, date)) return { from, to: from, index: m.index, already: true };
+  const lastKind = from.match(/개정|신설/g).pop();
+  const add = `, ${lastKind === kind ? '' : `${kind} `}${fmtDate(date, opts)}`;
+  return { from, to: from.slice(0, -1).trimEnd() + add + m[2], index: m.index };
 }
 
-export function hasTagForDate(paraText, date, opts = {}) {
-  return paraText.includes(fmtDate(date, opts).replace(/\.$/, ''));
+/** 글에 그 날짜가 있는가. "2026. 1. 15."에서 "2026. 1. 1."을 찾지 않도록 숫자 경계를 본다(2026.01.01도 같은 날). */
+export function hasDate(s, date) {
+  const [y, m, d] = toYMD(date);
+  return new RegExp(`(?<!\\d)${y}\\s*[.\\-/]\\s*0?${m}\\s*[.\\-/]\\s*0?${d}(?!\\d)`).test(s);
+}
+
+/** 개정 태그 안에 그 날짜가 있는가(본문에 적힌 날짜는 보지 않는다) */
+const DELETED_DATED = new RegExp(`삭\\s*제\\s*${LT}[^<>〈〉＜＞]*${GT}`, 'g');
+export function hasTagForDate(paraText, date) {
+  return [SQUARE, ANGLE, PAREN, DELETED_DATED].some((re) => (paraText.match(re) || []).some((t) => hasDate(t, date)));
 }
 
 export const HISTORY_RE = /^\s*[ㆍ·(\[]?\s*(제\s*정|(?:일부|전부|전문|전면|부분)?\s*개\s*정|폐\s*지|시\s*행)(?:\(\d+\))?\s*[:\s]*(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*\.?\s*[)\]]?\s*$/;
